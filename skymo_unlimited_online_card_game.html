@@ -1,0 +1,3784 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Skymo Unlimited — No Player Cap Card Game</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts: Inter & Fredoka for crisp card numbers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            card: ['Fredoka', 'Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom styling for tactile 3D Skymo cards, animations, and scalable tables */
+    :root {
+      --card-radius: 12px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: contain;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 3D Card Flip Perspective */
+    .skymo-card-scene {
+      perspective: 900px;
+      user-select: none;
+    }
+
+    .skymo-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+      transform-style: preserve-3d;
+      border-radius: var(--card-radius);
+    }
+
+    .skymo-card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .skymo-card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: var(--card-radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .skymo-card-front {
+      transform: rotateY(180deg);
+    }
+
+    /* Stylish Geometric Skymo Card Back */
+    .skymo-card-back {
+      background: linear-gradient(135deg, #1e293b 0%, #334155 50%, #0f172a 100%);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255,255,255,0.2);
+    }
+    html:not(.dark) .skymo-card-back {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 52%, #1d4ed8 100%);
+      border: 2px solid rgba(255, 255, 255, 0.75);
+    }
+
+    .skymo-card-back::before {
+      content: '';
+      position: absolute;
+      inset: 5px;
+      border-radius: 8px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.25);
+      background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+      background-size: 8px 8px;
+    }
+
+    /* Iconic Skymo Value Color Palette (-2 to 12) */
+    .val-neg {
+      background: linear-gradient(145deg, #6366f1, #4338ca);
+      color: #ffffff;
+      border: 2px solid #a5b4fc;
+    }
+    .val-zero {
+      background: linear-gradient(145deg, #38bdf8, #0284c7);
+      color: #ffffff;
+      border: 2px solid #bae6fd;
+    }
+    .val-low {
+      background: linear-gradient(145deg, #34d399, #059669);
+      color: #ffffff;
+      border: 2px solid #a7f3d0;
+    }
+    .val-mid {
+      background: linear-gradient(145deg, #fbbf24, #d97706);
+      color: #ffffff;
+      border: 2px solid #fde68a;
+    }
+    .val-high {
+      background: linear-gradient(145deg, #f87171, #dc2626);
+      color: #ffffff;
+      border: 2px solid #fecaca;
+    }
+
+    /* Interactive selectable glow */
+    .selectable-card {
+      cursor: pointer;
+    }
+    .selectable-card:hover .skymo-card-inner {
+      transform: translateY(-4px) scale(1.03);
+      box-shadow: 0 10px 20px -4px rgba(14, 165, 233, 0.45);
+    }
+    .selectable-card:hover .skymo-card-inner.is-flipped {
+      transform: rotateY(180deg) translateY(-4px) scale(1.03);
+      box-shadow: 0 10px 20px -4px rgba(14, 165, 233, 0.45);
+    }
+
+    .pulse-ring {
+      animation: ringPulse 1.5s infinite cubic-bezier(0.4, 0, 0.6, 1);
+    }
+
+    @keyframes ringPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); }
+      50% { box-shadow: 0 0 0 7px rgba(56, 189, 248, 0); }
+    }
+
+    /* Floating Reaction Animation */
+    @keyframes floatUpFade {
+      0% { transform: translateY(10px) scale(0.7); opacity: 0; }
+      15% { transform: translateY(0px) scale(1.15); opacity: 1; }
+      80% { opacity: 1; }
+      100% { transform: translateY(-120px) scale(0.95); opacity: 0; }
+    }
+    .floating-emoji {
+      animation: floatUpFade 2.6s ease-out forwards;
+      pointer-events: none;
+    }
+
+    /* Line Clear Pop Animation */
+    @keyframes clearBurst {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.18); filter: brightness(1.4); opacity: 0.9; }
+      100% { transform: scale(0.2); opacity: 0; }
+    }
+    .clearing-anim {
+      animation: clearBurst 0.45s ease-in forwards;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.6);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-sky-500 selection:text-white">
+
+  <!-- FLOATING REACTIONS OVERLAY -->
+  <div id="reactionsOverlay" class="fixed bottom-16 right-6 z-50 pointer-events-none flex flex-col-reverse items-end gap-2"></div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/85 dark:bg-slate-900/85 border-b border-slate-200/80 dark:border-slate-800/80 px-3 sm:px-6 py-2.5">
+    <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-2">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5 cursor-pointer group" onclick="window.app.confirmReturnHome()">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-sky-500 to-emerald-400 p-0.5 shadow-md group-hover:scale-105 transition-transform">
+          <div class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center font-card font-bold text-white text-lg tracking-tight">
+            S<span class="text-sky-400 text-xs align-top">∞</span>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-card font-bold text-lg sm:text-xl tracking-tight bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500 bg-clip-text text-transparent">SKYMO</span>
+            <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">∞ Unlimited</span>
+          </div>
+          <p class="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 -mt-0.5" data-i18n="tagline">No player cap • Multi-deck • Real-time</p>
+        </div>
+      </div>
+
+      <!-- Active Room Pill (Visible when in room/game) -->
+      <div id="headerRoomBadge" class="hidden items-center gap-2 bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 px-3 py-1 rounded-full text-xs font-semibold">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span id="headerRoomCode" class="font-mono font-bold tracking-wider text-sky-600 dark:text-sky-400">ROOM</span>
+        <button onclick="window.app.copyRoomCode()" class="hover:text-sky-500 transition-colors" title="Copy Code">
+          <i class="fa-regular fa-copy"></i>
+        </button>
+        <span class="text-slate-300 dark:text-slate-600">|</span>
+        <span id="headerPlayerCount" class="text-slate-700 dark:text-slate-300">1 / ∞</span>
+      </div>
+
+      <!-- Controls: Rules, Stats, Sound, Lang, Theme -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button onclick="window.app.openRulesModal()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5" title="How to Play">
+          <i class="fa-regular fa-circle-question text-sky-500"></i>
+          <span class="hidden md:inline" data-i18n="howToPlay">How to Play</span>
+        </button>
+
+        <button onclick="window.app.openStatsModal()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5" title="Profile & Stats">
+          <span id="navAvatarIcon">🦊</span>
+          <span id="navNickname" class="hidden lg:inline max-w-[96px] truncate">Player</span>
+        </button>
+
+        <button id="btnSoundToggle" onclick="window.app.toggleSound()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 transition" title="Toggle Sound">
+          <i class="fa-solid fa-volume-high text-xs sm:text-sm"></i>
+        </button>
+
+        <button id="btnLangToggle" onclick="window.app.toggleLanguage()" class="px-2.5 h-8 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition" title="Switch Language">
+          EN
+        </button>
+
+        <button id="btnThemeToggle" onclick="window.app.toggleTheme()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-amber-500 dark:text-sky-400 transition" title="Toggle Dark/Light Theme">
+          <i class="fa-solid fa-moon text-xs sm:text-sm"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN APPLICATION CONTAINER -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col">
+
+    <!-- ========================================== -->
+    <!-- SCREEN 1: HOME / ENTRY / MATCHMAKING       -->
+    <!-- ========================================== -->
+    <section id="screenHome" class="flex-1 flex flex-col justify-center gap-6">
+      <!-- Hero Banner -->
+      <div class="text-center max-w-2xl mx-auto space-y-2">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 dark:bg-indigo-400/10 border border-indigo-500/25 text-indigo-600 dark:text-indigo-300 text-xs font-semibold">
+          <i class="fa-solid fa-infinity"></i>
+          <span data-i18n="heroBadge">Unlimited Players Per Room — 2, 20, 50, or 100+ Players!</span>
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-card font-bold tracking-tight text-slate-900 dark:text-white">
+          <span data-i18n="heroTitle">Reveal, Swap & Clear for the</span>
+          <span class="bg-gradient-to-r from-sky-500 via-emerald-400 to-amber-400 bg-clip-text text-transparent" data-i18n="heroHighlight"> Lowest Score</span>
+        </h1>
+        <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400" data-i18n="heroSub">
+          All official Skymo modes, column & row clears, auto-scaling multi-decks, real-time multiplayer rooms, and unlimited AI bots.
+        </p>
+
+        <!-- Miniature Decorative Sample Cards -->
+        <div class="flex items-center justify-center gap-2 pt-2">
+          <div class="w-9 h-12 rounded-lg val-neg font-card font-bold text-sm flex items-center justify-center shadow-md -rotate-6">-2</div>
+          <div class="w-9 h-12 rounded-lg val-zero font-card font-bold text-sm flex items-center justify-center shadow-md -rotate-3">0</div>
+          <div class="w-9 h-12 rounded-lg val-low font-card font-bold text-sm flex items-center justify-center shadow-md">3</div>
+          <div class="w-9 h-12 rounded-lg val-mid font-card font-bold text-sm flex items-center justify-center shadow-md rotate-3">7</div>
+          <div class="w-9 h-12 rounded-lg val-high font-card font-bold text-sm flex items-center justify-center shadow-md rotate-6">12</div>
+        </div>
+      </div>
+
+      <!-- 3-Column Hub: Identity | Play Modes | Live Public Rooms -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+        <!-- Column 1: Player Identity & Quick Stats (4 cols) -->
+        <div class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold flex items-center gap-2">
+                <i class="fa-solid fa-id-badge text-sky-500"></i>
+                <span data-i18n="yourProfile">Your Identity</span>
+              </h2>
+              <span id="cloudStatusBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <i class="fa-solid fa-wifi mr-1"></i><span data-i18n="onlineReady">Multiplayer Ready</span>
+              </span>
+            </div>
+
+            <!-- Selected Avatar + Nickname Input -->
+            <div class="flex items-center gap-3">
+              <div id="homeBigAvatar" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border-2 border-sky-500/40 flex items-center justify-center text-3xl shrink-0 shadow-inner">
+                🦊
+              </div>
+              <div class="flex-1">
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1" data-i18n="nicknameLabel">Nickname</label>
+                <input id="inputNickname" type="text" maxlength="18" placeholder="Enter nickname..."
+                  oninput="window.app.updateIdentityFromInput()"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+            </div>
+
+            <!-- Expressive Avatar Picker Grid -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5" data-i18n="chooseAvatar">Choose Avatar</label>
+              <div id="avatarGrid" class="grid grid-cols-8 gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Mini Stats Summary -->
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2">
+              <div id="statMiniGames" class="font-card font-bold text-lg text-slate-800 dark:text-white">0</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400" data-i18n="games">Games</div>
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2">
+              <div id="statMiniWins" class="font-card font-bold text-lg text-emerald-500">0</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400" data-i18n="wins">Wins</div>
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2">
+              <div id="statMiniBest" class="font-card font-bold text-lg text-sky-500">—</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400" data-i18n="bestRound">Best Rnd</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Column 2: Three Ways to Play (4 cols) -->
+        <div class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
+          <div class="space-y-4">
+            <h2 class="text-base font-bold flex items-center gap-2">
+              <i class="fa-solid fa-gamepad text-emerald-500"></i>
+              <span data-i18n="playSkymo">Play Skymo (No Player Limit)</span>
+            </h2>
+
+            <!-- Way 1: Create Room (Private or Public) -->
+            <div class="p-3.5 rounded-2xl bg-gradient-to-br from-sky-500/10 via-indigo-500/10 to-transparent border border-sky-500/30 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400" data-i18n="multiplayerRoom">1. Multiplayer Room (∞ Cap)</span>
+                <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer select-none">
+                  <input id="chkPublicRoom" type="checkbox" checked class="rounded text-sky-500 focus:ring-sky-500" />
+                  <span class="text-slate-600 dark:text-slate-300 font-medium" data-i18n="publicListed">Public Room</span>
+                </label>
+              </div>
+              <button onclick="window.app.createOnlineRoom()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-sm shadow-md shadow-sky-500/20 active:scale-[0.99] transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-plus-circle"></i>
+                <span data-i18n="createUnlimitedRoom">Create Unlimited Room</span>
+              </button>
+              <!-- Join by 6-char Code -->
+              <div class="flex gap-2 pt-1">
+                <input id="inputJoinCode" type="text" maxlength="8" placeholder="ROOM CODE"
+                  onkeydown="if(event.key==='Enter') window.app.joinRoomByCodeInput()"
+                  class="flex-1 uppercase font-mono tracking-widest text-center px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <button onclick="window.app.joinRoomByCodeInput()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs sm:text-sm transition">
+                  <span data-i18n="joinBtn">Join</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Way 2: Quick Play Auto-Matchmaking -->
+            <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400" data-i18n="quickMatchTitle">2. Quick Play Matchmaking</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">N / ∞</span>
+              </div>
+              <button onclick="window.app.quickPlayMatchmaking()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-md shadow-emerald-600/20 active:scale-[0.99] transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-bolt"></i>
+                <span data-i18n="quickPlayBtn">Quick Play (Join or Host Public)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Way 3: Instant Solo / Massive Bot Sandbox -->
+          <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400" data-i18n="soloTrainingTitle">3. Instant Solo & Massive Bot Table</span>
+              <span class="text-[11px] font-semibold text-amber-600 dark:text-amber-400">1–150+ Bots</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="window.app.startSoloLobby(3)" class="py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 shadow-sm">
+                <i class="fa-solid fa-robot"></i>
+                <span data-i18n="solo4P">Solo + 3 Bots</span>
+              </button>
+              <button onclick="window.app.startSoloLobby(24)" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-400 border border-amber-500/40 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-users-rays"></i>
+                <span data-i18n="solo25P">25-Player Chaos</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Column 3: Live Open Public Rooms Browser (4 cols) -->
+        <div class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
+          <div class="space-y-3 flex-1 flex flex-col min-h-[240px]">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold flex items-center gap-2">
+                <i class="fa-solid fa-earth-americas text-indigo-500"></i>
+                <span data-i18n="publicRoomsTitle">Live Public Rooms</span>
+              </h2>
+              <span id="publicRoomCountBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0 open</span>
+            </div>
+
+            <div id="publicRoomsList" class="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[280px]">
+              <!-- Populated dynamically from Firestore -->
+              <div class="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400 dark:text-slate-500 text-xs gap-2">
+                <i class="fa-solid fa-satellite-dish text-2xl opacity-50"></i>
+                <p data-i18n="noPublicRooms">No open public lobbies right now. Click "Create Unlimited Room" or "Quick Play" to host one!</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5 flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-sky-500 text-sm"></i>
+            <span data-i18n="multiDeckNote">Auto-Scaling Shoe: Automatically shuffles multiple 150-card Skymo decks together for large rooms!</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SCREEN 2: UNLIMITED LOBBY & CUSTOM RULES   -->
+    <!-- ========================================== -->
+    <section id="screenLobby" class="hidden flex-1 flex-col gap-5">
+      <!-- Top Lobby Banner -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3 sm:gap-4">
+          <button onclick="window.app.leaveCurrentRoom()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span data-i18n="leave">Leave</span>
+          </button>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400" data-i18n="roomCodeLabel">Room Code:</span>
+              <span id="lobbyRoomCode" class="font-mono font-extrabold text-xl sm:text-2xl tracking-widest text-sky-500">ABCDEF</span>
+              <button onclick="window.app.copyRoomCode()" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-400 text-xs font-bold transition flex items-center gap-1">
+                <i class="fa-regular fa-copy"></i>
+                <span data-i18n="copy">Copy</span>
+              </button>
+              <span id="lobbyModeTypeBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Public</span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <span data-i18n="maxPlayersLabel">Max Players:</span>
+              <strong class="text-indigo-500 dark:text-indigo-400" data-i18n="noLimitInfinity">No Limit (∞)</strong>
+              • <span id="lobbyDeckEstimate">1 × 150-card Skymo Deck</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Start Game CTA -->
+        <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+          <div class="text-right hidden sm:block">
+            <div id="lobbyCountBig" class="font-card font-bold text-lg text-slate-900 dark:text-white">1 / ∞ Players</div>
+            <div id="lobbyHostHint" class="text-[11px] text-slate-500 dark:text-slate-400">Add bots or invite friends</div>
+          </div>
+          <button id="btnStartMatch" onclick="window.app.hostStartMatch()" class="flex-1 sm:flex-initial px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-play"></i>
+            <span data-i18n="startGameBtn">Start Game</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Lobby Two-Column Body: Players & Unlimited Bots (7 cols) | Official Modes & Rules (5 cols) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1">
+
+        <!-- Left: Unlimited Players Roster & Bulk AI Bot Controls -->
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <i class="fa-solid fa-users text-sky-500"></i>
+              <span data-i18n="playersInRoom">Players in Lobby</span>
+              <span id="lobbyRosterBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400">1 / ∞</span>
+            </h3>
+
+            <!-- AI Bot Skill & Bulk Add Toolbar (Host Only) -->
+            <div id="hostBotToolbar" class="flex flex-wrap items-center gap-1.5">
+              <select id="selectBotSkill" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                <option value="casual">🤖 Casual AI</option>
+                <option value="smart" selected>🧠 Smart AI</option>
+                <option value="ruthless">🔥 Ruthless AI</option>
+              </select>
+              <button onclick="window.app.addBots(1)" class="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-300 text-xs font-bold transition">+1 Bot</button>
+              <button onclick="window.app.addBots(5)" class="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-300 text-xs font-bold transition">+5 Bots</button>
+              <button onclick="window.app.addBots(10)" class="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-300 text-xs font-bold transition">+10 Bots</button>
+              <button onclick="window.app.addBots(25)" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-300 text-xs font-bold transition">+25 Bots</button>
+              <button onclick="window.app.clearAllBots()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold transition" title="Clear All Bots">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Players Scrollable Grid (scales effortlessly to 100+ seats) -->
+          <div id="lobbyPlayersGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5 max-h-[460px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Right: 5 Official Skymo Modes + Full Custom Rules Panel -->
+        <div class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <i class="fa-solid fa-sliders text-emerald-500"></i>
+              <span data-i18n="gameModeAndRules">Game Mode & Custom Rules</span>
+            </h3>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-500">Max: ∞</span>
+          </div>
+
+          <!-- 5 Official Skymo Preset Mode Tabs -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5" data-i18n="officialPresets">Official Skymo Presets</label>
+            <div id="presetButtonsRow" class="grid grid-cols-5 gap-1.5">
+              <button onclick="window.app.applyPreset('classic')" data-preset="classic" class="preset-btn py-2 px-1 rounded-xl text-xs font-bold border transition text-center">Classic</button>
+              <button onclick="window.app.applyPreset('modern')" data-preset="modern" class="preset-btn py-2 px-1 rounded-xl text-xs font-bold border transition text-center">Modern</button>
+              <button onclick="window.app.applyPreset('quick')" data-preset="quick" class="preset-btn py-2 px-1 rounded-xl text-xs font-bold border transition text-center">Quick</button>
+              <button onclick="window.app.applyPreset('express')" data-preset="express" class="preset-btn py-2 px-1 rounded-xl text-xs font-bold border transition text-center">Express</button>
+              <button onclick="window.app.applyPreset('blitz')" data-preset="blitz" class="preset-btn py-2 px-1 rounded-xl text-xs font-bold border transition text-center">Blitz</button>
+            </div>
+            <p id="presetDescription" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 rounded-xl"></p>
+          </div>
+
+          <!-- Custom Rules Form -->
+          <div id="rulesControlsContainer" class="space-y-3 text-xs overflow-y-auto max-h-[380px] pr-1">
+            <!-- Permanent Unlimited Cap Display -->
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
+              <span class="font-semibold text-slate-700 dark:text-slate-200" data-i18n="maxPlayersRule">Max Players Limit</span>
+              <span class="font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                <i class="fa-solid fa-infinity"></i> <span data-i18n="noLimitInfinity">No Limit (∞)</span>
+              </span>
+            </div>
+
+            <!-- Grid Dimensions: Rows x Cols -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1" data-i18n="gridRows">Grid Rows (2–4)</label>
+                <select id="ruleRows" onchange="window.app.onCustomRuleChange()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 font-bold">
+                  <option value="2">2 Rows</option>
+                  <option value="3" selected>3 Rows</option>
+                  <option value="4">4 Rows</option>
+                </select>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1" data-i18n="gridCols">Grid Columns (2–5)</label>
+                <select id="ruleCols" onchange="window.app.onCustomRuleChange()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 font-bold">
+                  <option value="2">2 Columns</option>
+                  <option value="3">3 Columns</option>
+                  <option value="4" selected>4 Columns</option>
+                  <option value="5">5 Columns</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Initial Face-Up Cards & Auto-Flip Toggle -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1" data-i18n="initialFlips">Initial Face-Up Cards</label>
+                <input id="ruleInitialFlips" type="number" min="0" max="19" value="2" onchange="window.app.onCustomRuleChange()"
+                  class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-bold" />
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1" data-i18n="initialFlipMode">Initial Flip Mode</label>
+                <select id="ruleAutoFlipInit" onchange="window.app.onCustomRuleChange()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 font-bold">
+                  <option value="manual">Manual Pick (15s auto)</option>
+                  <option value="auto">Auto-Flip Immediately</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Line Clearing Toggles -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 cursor-pointer">
+                <span class="font-semibold" data-i18n="clearCols">Clear Identical Columns</span>
+                <input id="ruleClearCols" type="checkbox" checked onchange="window.app.onCustomRuleChange()" class="w-4 h-4 rounded text-sky-500" />
+              </label>
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 cursor-pointer">
+                <span class="font-semibold" data-i18n="clearRows">Clear Identical Rows</span>
+                <input id="ruleClearRows" type="checkbox" onchange="window.app.onCustomRuleChange()" class="w-4 h-4 rounded text-sky-500" />
+              </label>
+            </div>
+
+            <!-- Target Score Cap & Closer Penalty -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1" data-i18n="endScoreCap">Target End Score</label>
+                <input id="ruleTargetScore" type="number" min="15" max="1000" step="5" value="100" onchange="window.app.onCustomRuleChange()"
+                  class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-bold" />
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1" data-i18n="closerPenalty">Closer Penalty</label>
+                <select id="rulePenalty" onchange="window.app.onCustomRuleChange()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 font-bold">
+                  <option value="x2">×2 Positive Score</option>
+                  <option value="plus10">Flat +10 Points</option>
+                  <option value="both">Both (×2 + 10)</option>
+                  <option value="none">None</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Turn Timer & Seating Order Reshuffle -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1" data-i18n="turnTimer">Turn Timer</label>
+                <select id="ruleTurnTimer" onchange="window.app.onCustomRuleChange()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 font-bold">
+                  <option value="0">No Limit</option>
+                  <option value="10">10 Seconds</option>
+                  <option value="15">15 Seconds</option>
+                  <option value="30" selected>30 Seconds</option>
+                  <option value="45">45 Seconds</option>
+                  <option value="60">60 Seconds</option>
+                </select>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1" data-i18n="seatReshuffle">Seat Reshuffle</label>
+                <select id="ruleReshuffleSeats" onchange="window.app.onCustomRuleChange()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 font-bold">
+                  <option value="never">Never</option>
+                  <option value="game">Every Game</option>
+                  <option value="round">Every Round</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Running Score Visibility & Bot Speed -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 cursor-pointer">
+                <span class="font-semibold" data-i18n="showVisibleScore">Show Visible Score</span>
+                <input id="ruleShowScore" type="checkbox" checked onchange="window.app.onCustomRuleChange()" class="w-4 h-4 rounded text-sky-500" />
+              </label>
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1" data-i18n="botSpeed">Bot Turn Speed</label>
+                <select id="ruleBotSpeed" onchange="window.app.onCustomRuleChange()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 font-bold">
+                  <option value="650">Normal (0.65s)</option>
+                  <option value="260" selected>Brisk (0.26s)</option>
+                  <option value="75">Turbo (50+ Bots!)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SCREEN 3: SCALABLE SKYMO GAME TABLE        -->
+    <!-- ========================================== -->
+    <section id="screenGame" class="hidden flex-1 flex-col gap-4">
+
+      <!-- Game Top Status Bar -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+          <button onclick="window.app.leaveCurrentRoom()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 transition flex items-center gap-1">
+            <i class="fa-solid fa-door-open"></i>
+            <span class="hidden sm:inline" data-i18n="exit">Exit</span>
+          </button>
+
+          <div class="px-2.5 py-1 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs font-bold">
+            <span data-i18n="round">Round</span> <span id="gameRoundNum">1</span>
+          </div>
+
+          <div id="gameDeckBadge" class="px-2.5 py-1 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-300 text-xs font-semibold flex items-center gap-1.5">
+            <i class="fa-solid fa-layer-group"></i>
+            <span id="gameDeckCountText">1 Deck • 120 left</span>
+          </div>
+
+          <div id="gameRulesSummaryBadge" class="hidden md:flex px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium items-center gap-1.5">
+            Cols + Rows • Cap 100
+          </div>
+        </div>
+
+        <!-- Final Turn Alert Banner -->
+        <div id="finalTurnBanner" class="hidden items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500 text-white text-xs font-extrabold tracking-wide uppercase animate-pulse shadow-md shadow-rose-500/30">
+          <i class="fa-solid fa-flag-checkered"></i>
+          <span id="finalTurnText">FINAL TURN!</span>
+        </div>
+
+        <!-- Right Quick Actions: Fast-Forward Bots, Reactions, Chat Drawer Toggle -->
+        <div class="flex items-center gap-1.5">
+          <button id="btnFastForwardBots" onclick="window.app.toggleTurboBots()" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-bold transition flex items-center gap-1" title="Fast-Forward Bot Turns">
+            <i class="fa-solid fa-forward-fast"></i>
+            <span class="hidden sm:inline" data-i18n="fastBots">Turbo Bots</span>
+          </button>
+
+          <!-- Quick Emoji Reaction Strip -->
+          <div class="hidden sm:flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl px-1 py-0.5 gap-0.5">
+            <button onclick="window.app.sendReaction('👏')" class="hover:scale-125 transition px-1.5 py-0.5 text-sm">👏</button>
+            <button onclick="window.app.sendReaction('😱')" class="hover:scale-125 transition px-1.5 py-0.5 text-sm">😱</button>
+            <button onclick="window.app.sendReaction('🔥')" class="hover:scale-125 transition px-1.5 py-0.5 text-sm">🔥</button>
+            <button onclick="window.app.sendReaction('😂')" class="hover:scale-125 transition px-1.5 py-0.5 text-sm">😂</button>
+            <button onclick="window.app.sendReaction('🎯')" class="hover:scale-125 transition px-1.5 py-0.5 text-sm">🎯</button>
+          </div>
+
+          <button onclick="window.app.toggleSocialDrawer()" class="relative px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5 transition">
+            <i class="fa-regular fa-comments text-sky-500"></i>
+            <span class="hidden md:inline" data-i18n="chatAndLog">Chat & Log</span>
+            <span id="chatUnreadDot" class="hidden w-2 h-2 rounded-full bg-rose-500"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Turn Timer Progress Bar -->
+      <div id="turnTimerBarWrap" class="hidden w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden -mt-2">
+        <div id="turnTimerBarFill" class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500 transition-all duration-200" style="width: 100%;"></div>
+      </div>
+
+      <!-- MAIN TABLE WORKSPACE: Upper Table (Your Grid + Center Piles + Active Spotlight) & Scalable Opponents Gallery -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+        <!-- LEFT / TOP AREA (7 cols on XL): Center Action Hub + Your Personal Grid + Active Opponent Spotlight -->
+        <div class="xl:col-span-7 flex flex-col gap-4">
+
+          <!-- Prompt & Turn Status Banner -->
+          <div id="actionPromptBanner" class="rounded-2xl p-3 sm:px-4 bg-gradient-to-r from-sky-500/15 via-indigo-500/10 to-emerald-500/10 border border-sky-500/30 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div id="turnIndicatorAvatar" class="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 flex items-center justify-center text-lg shadow-sm">🦊</div>
+              <div>
+                <div id="actionPromptTitle" class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Waiting...</div>
+                <div id="actionPromptSub" class="text-xs text-slate-600 dark:text-slate-300">Flip your initial cards to begin!</div>
+              </div>
+            </div>
+            <div id="turnTimerText" class="font-mono font-bold text-sm px-2.5 py-1 rounded-lg bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hidden">30s</div>
+          </div>
+
+          <!-- Center Piles Hub + Active Turn Spotlight Side-by-Side -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+
+            <!-- Center Action Hub: Draw Pile, Drawn Card Slot, Discard Pile (7 cols) -->
+            <div class="md:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
+                <span data-i18n="centerPiles">Center Table Piles</span>
+                <span id="shoeCardsLeftLabel">150 cards</span>
+              </div>
+
+              <div class="flex items-center justify-around gap-2 sm:gap-4 py-2">
+                <!-- DRAW PILE -->
+                <div class="flex flex-col items-center gap-1.5">
+                  <button id="btnDrawPile" onclick="window.app.onClickDrawPile()" class="relative w-16 h-24 sm:w-20 sm:h-28 rounded-xl skymo-card-back flex flex-col items-center justify-center transition transform active:scale-95 group">
+                    <span class="font-card font-bold text-white/90 text-xs tracking-wider z-10">SKYMO</span>
+                    <span class="text-[10px] text-sky-300 font-bold z-10 mt-0.5" data-i18n="draw">DRAW</span>
+                  </button>
+                  <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400" data-i18n="drawPile">Draw Pile</span>
+                </div>
+
+                <!-- DRAWN CARD PREVIEW SLOT -->
+                <div class="flex flex-col items-center gap-1.5">
+                  <div id="drawnCardSlot" class="w-16 h-24 sm:w-20 sm:h-28 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center text-slate-400 dark:text-slate-600 text-xs font-semibold transition-all">
+                    <i class="fa-regular fa-hand-pointer text-base mb-1 opacity-50"></i>
+                    <span class="text-[10px] text-center px-1" data-i18n="drawnSlot">Drawn</span>
+                  </div>
+                  <button id="btnDiscardAndFlip" onclick="window.app.onClickDiscardAndFlip()" class="hidden px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] shadow transition">
+                    <span data-i18n="discardAndFlip">Discard & Flip</span>
+                  </button>
+                  <span id="drawnSlotCaption" class="text-[11px] font-semibold text-slate-400" data-i18n="activeCard">Active</span>
+                </div>
+
+                <!-- DISCARD PILE -->
+                <div class="flex flex-col items-center gap-1.5">
+                  <button id="btnDiscardPile" onclick="window.app.onClickDiscardPile()" class="relative w-16 h-24 sm:w-20 sm:h-28 rounded-xl flex items-center justify-center font-card font-bold text-2xl sm:text-3xl shadow-md transition transform active:scale-95">
+                    0
+                  </button>
+                  <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400" data-i18n="discardPile">Discard</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Active Opponent Turn Spotlight (5 cols - Always shows live acting player even in 100-player rooms) -->
+            <div class="md:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-500 flex items-center gap-1">
+                  <i class="fa-solid fa-bolt"></i>
+                  <span data-i18n="activeSpotlight">Live Turn Spotlight</span>
+                </span>
+                <span id="spotlightSeatBadge" class="text-[11px] font-semibold text-slate-400">#1 / 1</span>
+              </div>
+
+              <div id="spotlightContent" class="flex-1 flex flex-col items-center justify-center gap-2 py-1">
+                <!-- Populated dynamically with acting player's mini grid -->
+              </div>
+
+              <div id="spotlightLastMove" class="text-[11px] text-center text-slate-500 dark:text-slate-400 truncate bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2 py-1">
+                Game starting...
+              </div>
+            </div>
+          </div>
+
+          <!-- YOUR PERSONAL INTERACTIVE CARD GRID -->
+          <div id="myBoardContainer" class="bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span id="myBoardAvatar" class="text-2xl">🦊</span>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 id="myBoardName" class="font-bold text-base">You</h3>
+                    <span id="myTurnPill" class="hidden px-2 py-0.5 rounded-full bg-sky-500 text-white text-[10px] font-extrabold uppercase tracking-wider">YOUR TURN</span>
+                  </div>
+                  <p id="myBoardSubStatus" class="text-xs text-slate-500 dark:text-slate-400">Cumulative Total: 0 pts</p>
+                </div>
+              </div>
+
+              <!-- Visible Round Score Pill -->
+              <div id="myScorePillWrap" class="flex items-center gap-2">
+                <div class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-right">
+                  <div class="text-[10px] uppercase font-bold text-slate-400" data-i18n="visiblePts">Visible</div>
+                  <div id="myVisiblePts" class="font-card font-bold text-base sm:text-lg text-sky-500">0</div>
+                </div>
+                <div class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-right">
+                  <div class="text-[10px] uppercase font-bold text-slate-400" data-i18n="totalPts">Total</div>
+                  <div id="myTotalPts" class="font-card font-bold text-base sm:text-lg text-slate-800 dark:text-white">0</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Cards Grid -->
+            <div id="myCardsGrid" class="mx-auto max-w-md grid gap-2.5 sm:gap-3 py-1"></div>
+          </div>
+
+        </div>
+
+        <!-- RIGHT / BOTTOM AREA (5 cols on XL): SCALABLE OPPONENTS GALLERY (2 to 100+ Players) -->
+        <div class="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col gap-3 max-h-[760px]">
+          <!-- Gallery Controls: View Switcher + Sort + Filter -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-sm flex items-center gap-1.5">
+                <i class="fa-solid fa-table-cells text-indigo-500"></i>
+                <span data-i18n="allPlayersTable">Table Players</span>
+              </h3>
+              <span id="galleryCountBadge" class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold">0</span>
+            </div>
+
+            <!-- 3 Scalable View Modes: Mini Grids | Dense Compact (20-100+) | Live Leaderboard -->
+            <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+              <button onclick="window.app.setGalleryView('grids')" id="btnViewGrids" class="px-2.5 py-1 rounded-lg transition" title="Mini Grids View">
+                <i class="fa-solid fa-grip"></i> <span class="hidden sm:inline" data-i18n="gridsView">Grids</span>
+              </button>
+              <button onclick="window.app.setGalleryView('compact')" id="btnViewCompact" class="px-2.5 py-1 rounded-lg transition" title="Dense View for 20-100+ Players">
+                <i class="fa-solid fa-table-cells-large"></i> <span class="hidden sm:inline" data-i18n="denseView">Dense</span>
+              </button>
+              <button onclick="window.app.setGalleryView('leaderboard')" id="btnViewBoard" class="px-2.5 py-1 rounded-lg transition" title="Live Leaderboard">
+                <i class="fa-solid fa-ranking-star"></i> <span class="hidden sm:inline" data-i18n="ranksView">Ranks</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sort & Search Bar -->
+          <div class="flex items-center gap-2 text-xs">
+            <select id="selectGallerySort" onchange="window.app.renderOpponentsGallery()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold">
+              <option value="turn">Sort: Turn Order</option>
+              <option value="lowest">Sort: Lowest Total Score</option>
+              <option value="round">Sort: Lowest Visible Round</option>
+              <option value="hidden">Sort: Fewest Hidden Cards</option>
+            </select>
+            <input id="inputSearchPlayer" type="text" placeholder="Filter player..." oninput="window.app.renderOpponentsGallery()"
+              class="flex-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-1 focus:ring-sky-500" />
+          </div>
+
+          <!-- Scrollable Opponents Container -->
+          <div id="opponentsGalleryContainer" class="flex-1 overflow-y-auto pr-1"></div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- COLLAPSIBLE LIVE CHAT & MOVE FEED DRAWER   -->
+  <!-- ========================================== -->
+  <aside id="socialDrawer" class="fixed inset-y-0 right-0 z-40 w-80 sm:w-96 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <button onclick="window.app.switchSocialTab('chat')" id="tabBtnChat" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500 text-white">Live Chat</button>
+        <button onclick="window.app.switchSocialTab('log')" id="tabBtnLog" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Move Log</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <label class="flex items-center gap-1 text-[11px] text-slate-500 cursor-pointer" title="Family-Friendly Chat Filter">
+          <input id="chkFamilyFilter" type="checkbox" checked class="rounded text-sky-500" />
+          <span>Safe</span>
+        </label>
+        <button onclick="window.app.toggleSocialDrawer()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Chat Tab Panel -->
+    <div id="panelChat" class="flex-1 flex flex-col overflow-hidden">
+      <div id="chatMessagesList" class="flex-1 overflow-y-auto p-4 space-y-2.5 text-xs"></div>
+      <!-- Emoji Reactions Bar for Mobile & Desktop -->
+      <div class="px-3 py-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-around bg-slate-50 dark:bg-slate-800/50">
+        <button onclick="window.app.sendReaction('👏')" class="text-lg hover:scale-125 transition">👏</button>
+        <button onclick="window.app.sendReaction('😱')" class="text-lg hover:scale-125 transition">😱</button>
+        <button onclick="window.app.sendReaction('🔥')" class="text-lg hover:scale-125 transition">🔥</button>
+        <button onclick="window.app.sendReaction('😂')" class="text-lg hover:scale-125 transition">😂</button>
+        <button onclick="window.app.sendReaction('🎯')" class="text-lg hover:scale-125 transition">🎯</button>
+        <button onclick="window.app.sendReaction('🥶')" class="text-lg hover:scale-125 transition">🥶</button>
+      </div>
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+        <input id="inputChatMsg" type="text" maxlength="140" placeholder="Send message..."
+          onkeydown="if(event.key==='Enter') window.app.sendChatMessage()"
+          class="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        <button onclick="window.app.sendChatMessage()" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Move Log Tab Panel -->
+    <div id="panelMoveLog" class="hidden flex-1 overflow-y-auto p-4 space-y-1.5 text-xs font-medium"></div>
+  </aside>
+
+  <!-- ========================================== -->
+  <!-- MODAL 1: ROUND END & GAME OVER SCOREBOARD  -->
+  <!-- ========================================== -->
+  <div id="modalScoreboard" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div class="p-5 sm:p-6 bg-gradient-to-r from-indigo-600 via-sky-600 to-emerald-500 text-white flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span id="scoreModalBadge" class="text-[11px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/20">ROUND COMPLETE</span>
+          <h2 id="scoreModalTitle" class="font-card font-bold text-2xl sm:text-3xl mt-1">Round 1 Results</h2>
+          <p id="scoreModalSubtitle" class="text-xs sm:text-sm text-white/85">Lowest score wins! Closer penalty check applied.</p>
+        </div>
+        <div id="podiumHighlight" class="hidden sm:flex items-center gap-2 bg-slate-950/30 px-4 py-2.5 rounded-2xl backdrop-blur-sm"></div>
+      </div>
+
+      <!-- Scrollable Round-by-Round Table (Handles 100+ players cleanly) -->
+      <div class="flex-1 overflow-auto p-4 sm:p-6">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr id="scoreboardHeadRow" class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase text-[11px]">
+              <th class="py-2 px-2">#</th>
+              <th class="py-2 px-2">Player</th>
+              <th class="py-2 px-2 text-right">This Round</th>
+              <th class="py-2 px-2 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody id="scoreboardBodyRows" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+        </table>
+      </div>
+
+      <!-- Footer Actions -->
+      <div class="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 flex flex-wrap items-center justify-between gap-3">
+        <button onclick="window.app.closeScoreboardModalOnly()" class="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold transition">
+          Inspect Table
+        </button>
+        <div class="flex items-center gap-2.5">
+          <button id="btnNextRoundOrRematch" onclick="window.app.hostAdvanceRoundOrRematch()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-white font-bold text-sm shadow-lg transition flex items-center gap-2">
+            <i class="fa-solid fa-forward-step"></i>
+            <span id="btnNextRoundText">Start Next Round</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 2: INTERACTIVE HOW TO PLAY SKYMO     -->
+  <!-- ========================================== -->
+  <div id="modalRules" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="font-card font-bold text-xl flex items-center gap-2">
+          <i class="fa-solid fa-book-open text-sky-500"></i>
+          <span data-i18n="howToPlayTitle">How to Play Skymo Unlimited</span>
+        </h2>
+        <button onclick="window.app.closeModals()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <div class="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/20">
+          <h3 class="font-bold text-slate-900 dark:text-white mb-1">🎯 Goal: Finish with the LOWEST Score!</h3>
+          <p>Cards range from <strong>-2</strong> to <strong>12</strong>. Every player starts with a hidden grid of cards (default 3×4 = 12 cards) and flips their initial face-up cards. The player with the highest initial visible sum goes first.</p>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="font-bold text-slate-900 dark:text-white">🔄 On Your Turn (Choose Option A or B)</h3>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>Option A — Take Top Discard:</strong> Click the face-up Discard Pile and swap it with any card (face-up or face-down) in your grid.</li>
+            <li><strong>Option B — Draw from Deck:</strong> Click the Draw Pile to reveal a card. Either <strong>Swap</strong> it with any card in your grid, OR click <strong>Discard & Flip</strong> to place it on the discard pile and flip one of your face-down cards face-up.</li>
+          </ul>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="font-bold text-slate-900 dark:text-white">✨ Clearing Identical Columns & Rows</h3>
+          <p>Whenever an entire column (or entire row, in Modern/Quick/Express/Blitz modes) of <strong>2 or more cards</strong> has identical face-up numbers, that entire line vanishes onto the discard pile—removing all its points!</p>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="font-bold text-slate-900 dark:text-white">🏁 Closing the Round & Closer Penalty</h3>
+          <p>The first player to turn all their remaining cards face-up triggers the <strong>FINAL TURN</strong>—every other player gets one last turn. Beware: if the round closer does NOT have the <strong>strictly lowest</strong> round score (ties trigger the penalty!), their positive round score is doubled (×2)!</p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/20">
+          <h3 class="font-bold text-indigo-600 dark:text-indigo-300 mb-1">♾️ Unlimited Players & Auto-Scaling Shoe</h3>
+          <p>Unlike standard 8-player tables, <strong>Skymo Unlimited</strong> has zero room cap. Whether 2, 25, or 100+ players join, the dealer automatically combines enough 150-card Skymo decks (each with five -2s, ten -1s, fifteen 0s, and ten each of 1–12) so cards never run dry!</p>
+        </div>
+      </div>
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 text-right">
+        <button onclick="window.app.closeModals()" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm">Got It!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 3: PLAYER STATS & PROFILE            -->
+  <!-- ========================================== -->
+  <div id="modalStats" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-card font-bold text-xl flex items-center gap-2">
+          <i class="fa-solid fa-chart-pie text-emerald-500"></i>
+          <span data-i18n="careerStats">Your Skymo Stats</span>
+        </h2>
+        <button onclick="window.app.closeModals()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+        <div id="statsModalAvatar" class="text-4xl">🦊</div>
+        <div class="min-w-0 flex-1">
+          <div id="statsModalName" class="font-bold text-base truncate">Player</div>
+          <div id="statsModalUid" class="text-[10px] font-mono text-slate-400 break-all">UID: —</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 text-center">
+        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+          <div id="stGames" class="font-card font-bold text-2xl">0</div>
+          <div class="text-xs text-slate-500">Games Played</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+          <div id="stWins" class="font-card font-bold text-2xl text-emerald-500">0 (0%)</div>
+          <div class="text-xs text-slate-500">Wins & Win Rate</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+          <div id="stBestRound" class="font-card font-bold text-2xl text-sky-500">—</div>
+          <div class="text-xs text-slate-500">Best Round Score</div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+          <div id="stAvgRound" class="font-card font-bold text-2xl text-amber-500">—</div>
+          <div class="text-xs text-slate-500">Avg Round Score</div>
+        </div>
+        <div class="col-span-2 p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20">
+          <div id="stLinesCleared" class="font-card font-bold text-2xl text-indigo-500">0</div>
+          <div class="text-xs text-slate-500">Columns & Rows Cleared</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 4: CUSTOM CONFIRM DIALOG (NO ALERTS) -->
+  <!-- ========================================== -->
+  <div id="modalConfirm" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 id="confirmTitle" class="font-bold text-base">Leave Current Game?</h3>
+      <p id="confirmBody" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">You can rejoin anytime using the 6-character room code.</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="window.app.closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Cancel</button>
+        <button id="btnConfirmYes" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- COMPLETE SKYMO UNLIMITED APPLICATION LOGIC -->
+  <!-- ========================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* -------------------------------------------------------------------------- */
+    /* 1. LOCALIZATION DICTIONARY (ENGLISH / FRANÇAIS)                            */
+    /* -------------------------------------------------------------------------- */
+    const I18N = {
+      en: {
+        tagline: "No player cap • Multi-deck • Real-time",
+        howToPlay: "How to Play",
+        heroBadge: "Unlimited Players Per Room — 2, 20, 50, or 100+ Players!",
+        heroTitle: "Reveal, Swap & Clear for the",
+        heroHighlight: " Lowest Score",
+        heroSub: "All official Skymo modes, column & row clears, auto-scaling multi-decks, real-time multiplayer rooms, and unlimited AI bots.",
+        yourProfile: "Your Identity",
+        onlineReady: "Multiplayer Ready",
+        nicknameLabel: "Nickname",
+        chooseAvatar: "Choose Avatar",
+        games: "Games",
+        wins: "Wins",
+        bestRound: "Best Rnd",
+        playSkymo: "Play Skymo (No Player Limit)",
+        multiplayerRoom: "1. Multiplayer Room (∞ Cap)",
+        publicListed: "Public Room",
+        createUnlimitedRoom: "Create Unlimited Room",
+        joinBtn: "Join",
+        quickMatchTitle: "2. Quick Play Matchmaking",
+        quickPlayBtn: "Quick Play (Join or Host Public)",
+        soloTrainingTitle: "3. Instant Solo & Massive Bot Table",
+        solo4P: "Solo + 3 Bots",
+        solo25P: "25-Player Chaos",
+        publicRoomsTitle: "Live Public Rooms",
+        noPublicRooms: "No open public lobbies right now. Click 'Create Unlimited Room' or 'Quick Play' to host one!",
+        multiDeckNote: "Auto-Scaling Shoe: Automatically shuffles multiple 150-card Skymo decks together for large rooms!",
+        leave: "Leave",
+        roomCodeLabel: "Room Code:",
+        copy: "Copy",
+        maxPlayersLabel: "Max Players:",
+        noLimitInfinity: "No Limit (∞)",
+        startGameBtn: "Start Game",
+        playersInRoom: "Players in Lobby",
+        gameModeAndRules: "Game Mode & Custom Rules",
+        officialPresets: "Official Skymo Presets",
+        maxPlayersRule: "Max Players Limit",
+        gridRows: "Grid Rows (2–4)",
+        gridCols: "Grid Columns (2–5)",
+        initialFlips: "Initial Face-Up Cards",
+        initialFlipMode: "Initial Flip Mode",
+        clearCols: "Clear Identical Columns",
+        clearRows: "Clear Identical Rows",
+        endScoreCap: "Target End Score",
+        closerPenalty: "Closer Penalty",
+        turnTimer: "Turn Timer",
+        seatReshuffle: "Seat Reshuffle",
+        showVisibleScore: "Show Visible Score",
+        botSpeed: "Bot Turn Speed",
+        exit: "Exit",
+        round: "Round",
+        fastBots: "Turbo Bots",
+        chatAndLog: "Chat & Log",
+        centerPiles: "Center Table Piles",
+        draw: "DRAW",
+        drawPile: "Draw Pile",
+        drawnSlot: "Drawn",
+        discardAndFlip: "Discard & Flip",
+        activeCard: "Active",
+        discardPile: "Discard",
+        activeSpotlight: "Live Turn Spotlight",
+        visiblePts: "Visible",
+        totalPts: "Total",
+        allPlayersTable: "Table Players",
+        gridsView: "Grids",
+        denseView: "Dense",
+        ranksView: "Ranks",
+        howToPlayTitle: "How to Play Skymo Unlimited",
+        careerStats: "Your Skymo Stats"
+      },
+      fr: {
+        tagline: "Sans limite de joueurs • Multi-paquets • Temps réel",
+        howToPlay: "Règles",
+        heroBadge: "Joueurs Illimités par Salon — 2, 20, 50 ou 100+ Joueurs !",
+        heroTitle: "Révélez, Échangez & Éliminez pour le",
+        heroHighlight: " Plus Bas Score",
+        heroSub: "Tous les modes officiels Skymo, élimination colonnes & lignes, multi-paquets automatiques, salons en direct et bots illimités.",
+        yourProfile: "Votre Identité",
+        onlineReady: "Multijoueur Prêt",
+        nicknameLabel: "Pseudo",
+        chooseAvatar: "Choisir un Avatar",
+        games: "Parties",
+        wins: "Victoires",
+        bestRound: "Meilleur",
+        playSkymo: "Jouer à Skymo (Sans Limite)",
+        multiplayerRoom: "1. Salon Multijoueur (Cap ∞)",
+        publicListed: "Salon Public",
+        createUnlimitedRoom: "Créer un Salon Illimité",
+        joinBtn: "Rejoindre",
+        quickMatchTitle: "2. Partie Rapide",
+        quickPlayBtn: "Partie Rapide (Rejoindre / Créer)",
+        soloTrainingTitle: "3. Mode Solo & Table Géante IA",
+        solo4P: "Solo + 3 Bots",
+        solo25P: "Chaos 25 Joueurs",
+        publicRoomsTitle: "Salons Publics en Direct",
+        noPublicRooms: "Aucun salon public ouvert. Cliquez sur « Créer un Salon Illimité » pour héberger !",
+        multiDeckNote: "Sabot Auto-Adaptatif : Mélange automatiquement plusieurs paquets Skymo de 150 cartes !",
+        leave: "Quitter",
+        roomCodeLabel: "Code Salon :",
+        copy: "Copier",
+        maxPlayersLabel: "Joueurs Max :",
+        noLimitInfinity: "Aucune Limite (∞)",
+        startGameBtn: "Lancer la Partie",
+        playersInRoom: "Joueurs dans le Salon",
+        gameModeAndRules: "Modes & Règles Personnalisées",
+        officialPresets: "Modes Officiels Skymo",
+        maxPlayersRule: "Limite de Joueurs",
+        gridRows: "Lignes (2–4)",
+        gridCols: "Colonnes (2–5)",
+        initialFlips: "Cartes Visibles Initiales",
+        initialFlipMode: "Retournement Initial",
+        clearCols: "Éliminer Colonnes Identiques",
+        clearRows: "Éliminer Lignes Identiques",
+        endScoreCap: "Score de Fin",
+        closerPenalty: "Pénalité du Finisseur",
+        turnTimer: "Chrono par Tour",
+        seatReshuffle: "Ordre des Sièges",
+        showVisibleScore: "Afficher Score Visible",
+        botSpeed: "Vitesse des Bots",
+        exit: "Sortir",
+        round: "Manche",
+        fastBots: "Bots Turbo",
+        chatAndLog: "Chat & Historique",
+        centerPiles: "Pioches Centrales",
+        draw: "PIOCHER",
+        drawPile: "Pioche",
+        drawnSlot: "Piochée",
+        discardAndFlip: "Défausser & Révéler",
+        activeCard: "Active",
+        discardPile: "Défausse",
+        activeSpotlight: "Tour en Direct",
+        visiblePts: "Visible",
+        totalPts: "Total",
+        allPlayersTable: "Joueurs à Table",
+        gridsView: "Grilles",
+        denseView: "Compact",
+        ranksView: "Classement",
+        howToPlayTitle: "Comment Jouer à Skymo Unlimited",
+        careerStats: "Vos Statistiques Skymo"
+      }
+    };
+
+    /* -------------------------------------------------------------------------- */
+    /* 2. SYNTHESIZED WEB AUDIO SOUND ENGINE (NO EXTERNAL URLS)                   */
+    /* -------------------------------------------------------------------------- */
+    class SoundFX {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      tone(freq, duration = 0.09, type = 'sine', gainVal = 0.12, delay = 0) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) { /* Ignore audio block */ }
+      }
+      flip() { this.tone(520, 0.07, 'triangle', 0.12); this.tone(740, 0.06, 'sine', 0.08, 0.03); }
+      draw() { this.tone(420, 0.08, 'sine', 0.11); }
+      swap() { this.tone(350, 0.07, 'triangle', 0.13); this.tone(580, 0.09, 'triangle', 0.11, 0.05); }
+      clearLine() {
+        this.tone(523.25, 0.12, 'sine', 0.15, 0);
+        this.tone(659.25, 0.12, 'sine', 0.15, 0.07);
+        this.tone(783.99, 0.14, 'sine', 0.15, 0.14);
+        this.tone(1046.5, 0.24, 'triangle', 0.18, 0.21);
+      }
+      turnAlert() {
+        this.tone(587.33, 0.1, 'sine', 0.13, 0);
+        this.tone(880, 0.16, 'sine', 0.13, 0.09);
+      }
+      roundClose() {
+        this.tone(440, 0.14, 'sawtooth', 0.1, 0);
+        this.tone(554.37, 0.14, 'sawtooth', 0.1, 0.12);
+        this.tone(659.25, 0.25, 'sawtooth', 0.12, 0.24);
+      }
+    }
+
+    /* -------------------------------------------------------------------------- */
+    /* 3. OFFICIAL SKYMO PRESETS, AVATARS, BOT NAMES                              */
+    /* -------------------------------------------------------------------------- */
+    const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🦉', '🐙', '🦄', '🐝', '🐧', '🦋', '🦖', '🐬', '🦩', '🐨', '🐺', '🐲'];
+    const BOT_NAMES = [
+      'Nova', 'Atlas', 'pixel', 'Luna', 'Zephyr', 'Milo', 'Kira', 'Orion', 'Sora', 'Echo',
+      'Juno', 'Vega', 'cosmo', 'Nyx', 'Ezra', 'cleo', 'Bowie', 'Remy', 'Indie', 'Zane',
+      'Aria', 'Finn', 'rio', 'Skye', 'koda', 'Sage', 'Loki', 'Tess', 'Hugo', 'Mira',
+      'Axel', 'Nori', 'Dante', 'Pip', 'Otis', 'Yuki', 'Zuri', 'Beau', 'Cali', 'Dex'
+    ];
+
+    const PRESETS = {
+      classic: {
+        name: 'Classic',
+        desc: 'Official 3×4 grid, 2 initial face-up cards, clear columns only, 100 pts cap, ×2 closer penalty.',
+        rows: 3, cols: 4, initialFlips: 2, autoFlipInit: 'manual',
+        clearCols: true, clearRows: false, targetScore: 100, penalty: 'x2',
+        turnTimer: 30, reshuffleSeats: 'never', showScore: true, botSpeed: 260
+      },
+      modern: {
+        name: 'Modern',
+        desc: '3×4 grid, 2 initial face-up cards, clear BOTH columns & rows, 100 pts cap, ×2 closer penalty.',
+        rows: 3, cols: 4, initialFlips: 2, autoFlipInit: 'manual',
+        clearCols: true, clearRows: true, targetScore: 100, penalty: 'x2',
+        turnTimer: 30, reshuffleSeats: 'never', showScore: true, botSpeed: 260
+      },
+      quick: {
+        name: 'Quick',
+        desc: 'Fast start! 3×4 grid with 4 initial face-up cards, clear columns & rows, 100 pts cap.',
+        rows: 3, cols: 4, initialFlips: 4, autoFlipInit: 'manual',
+        clearCols: true, clearRows: true, targetScore: 100, penalty: 'x2',
+        turnTimer: 30, reshuffleSeats: 'never', showScore: true, botSpeed: 260
+      },
+      express: {
+        name: 'Express',
+        desc: 'Compact 3×3 grid, 3 initial face-up cards, clear columns & rows, 50 pts target score.',
+        rows: 3, cols: 3, initialFlips: 3, autoFlipInit: 'manual',
+        clearCols: true, clearRows: true, targetScore: 50, penalty: 'x2',
+        turnTimer: 30, reshuffleSeats: 'never', showScore: true, botSpeed: 260
+      },
+      blitz: {
+        name: 'Blitz',
+        desc: 'High-octane 2×4 grid, 4 initial face-up cards, columns & rows clear, 40 pts cap, 15s turn timer!',
+        rows: 2, cols: 4, initialFlips: 4, autoFlipInit: 'auto',
+        clearCols: true, clearRows: true, targetScore: 40, penalty: 'x2',
+        turnTimer: 15, reshuffleSeats: 'round', showScore: true, botSpeed: 260
+      }
+    };
+
+    const BAD_WORDS = ['fuck', 'shit', 'bitch', 'asshole', 'cunt', 'dick', 'bastard'];
+
+    /* -------------------------------------------------------------------------- */
+    /* 4. CARD COLOR & DECK HELPERS                                               */
+    /* -------------------------------------------------------------------------- */
+    function getCardColorClass(val) {
+      if (val < 0) return 'val-neg';
+      if (val === 0) return 'val-zero';
+      if (val <= 4) return 'val-low';
+      if (val <= 8) return 'val-mid';
+      return 'val-high';
+    }
+
+    function getMiniChipBg(val, state) {
+      if (state === 2) return 'bg-transparent border border-dashed border-slate-300/40 dark:border-slate-700/50 text-transparent';
+      if (state === 0) return 'bg-slate-600 dark:bg-slate-700 text-white/60 border border-slate-500/40';
+      if (val < 0) return 'bg-indigo-600 text-white';
+      if (val === 0) return 'bg-sky-500 text-white';
+      if (val <= 4) return 'bg-emerald-500 text-white';
+      if (val <= 8) return 'bg-amber-500 text-white';
+      return 'bg-rose-500 text-white';
+    }
+
+    // Build exact 150-card official Skymo deck × numDecks
+    function buildMultiDeckShoe(playerCount, rows, cols) {
+      const needed = (playerCount * rows * cols) + 60;
+      const numDecks = Math.max(1, Math.ceil(needed / 150));
+      const shoe = [];
+      for (let d = 0; d < numDecks; d++) {
+        for (let i = 0; i < 5; i++) shoe.push(-2);
+        for (let i = 0; i < 10; i++) shoe.push(-1);
+        for (let i = 0; i < 15; i++) shoe.push(0);
+        for (let v = 1; v <= 12; v++) {
+          for (let i = 0; i < 10; i++) shoe.push(v);
+        }
+      }
+      // Fisher-Yates shuffle
+      for (let i = shoe.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = shoe[i];
+        shoe[i] = shoe[j];
+        shoe[j] = tmp;
+      }
+      return { shoe, numDecks };
+    }
+
+    /* -------------------------------------------------------------------------- */
+    /* 5. MAIN SKYMO APPLICATION CONTROLLER                                       */
+    /* -------------------------------------------------------------------------- */
+    class SkymoUnlimitedApp {
+      constructor() {
+        this.sfx = new SoundFX();
+        this.lang = 'en';
+        this.darkMode = true;
+
+        // Firebase references
+        this.db = null;
+        this.auth = null;
+        this.user = null;
+        this.userId = 'local-' + Math.random().toString(36).slice(2, 9);
+        this.appId = typeof __app_id !== 'undefined' ? __app_id : 'skymo-unlimited-app';
+        this.firebaseReady = false;
+
+        // Player Profile & Persisted Career Stats
+        this.profile = {
+          nickname: 'Player' + Math.floor(10 + Math.random() * 89),
+          avatar: AVATARS[Math.floor(Math.random() * 8)],
+          gamesPlayed: 0,
+          wins: 0,
+          totalRounds: 0,
+          sumRoundScores: 0,
+          bestRoundScore: null,
+          linesCleared: 0
+        };
+
+        // Room & Match State
+        // Mode: 'none' | 'local' (solo offline) | 'online' (Firestore room)
+        this.sessionMode = 'none';
+        this.roomCode = null;
+        this.roomData = null;
+        this.unsubRoom = null;
+        this.unsubPublicRooms = null;
+        this.publicRoomsCache = [];
+
+        // Client UI interaction state during a turn
+        // step: 'idle' | 'discard_selected' | 'drawn_ready' | 'must_flip_after_discard'
+        this.turnSubState = 'idle';
+        this.galleryView = 'grids'; // 'grids' | 'compact' | 'leaderboard'
+        this.socialDrawerOpen = false;
+        this.socialTab = 'chat';
+        this.turboBotsOverride = false;
+        this.lastSeenReactionId = null;
+        this.lastTurnNotifiedKey = null;
+        this.recordedGameEndId = null;
+
+        // Timers
+        this.hostLoopInterval = null;
+        this.botActionTimeout = null;
+        this.uiTimerInterval = null;
+        this.confirmCallback = null;
+      }
+
+      async init() {
+        this.renderAvatarPicker();
+        document.getElementById('inputNickname').value = this.profile.nickname;
+        this.refreshIdentityUI();
+        this.applyPreset('modern', false);
+
+        // Initialize Firebase with strict Rule 3 compliance
+        await this.initFirebase();
+
+        // Start UI countdown ticker (updates turn timer bar smoothly)
+        this.uiTimerInterval = setInterval(() => this.tickUITimer(), 200);
+        // Host watchdog loop (handles turn timeouts, initial flip timeouts, and AI bot scheduling)
+        this.hostLoopInterval = setInterval(() => this.hostWatchdogTick(), 350);
+      }
+
+      async initFirebase() {
+        try {
+          if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+            this.setCloudBadge(false);
+            return;
+          }
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          this.auth = getAuth(app);
+          this.db = getFirestore(app);
+
+          // RULE 3: Auth FIRST before any Firestore query
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(this.auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(this.auth);
+          }
+
+          onAuthStateChanged(this.auth, async (u) => {
+            if (u) {
+              this.user = u;
+              this.userId = u.uid;
+              this.firebaseReady = true;
+              this.setCloudBadge(true);
+              await this.loadProfileFromCloud();
+              this.subscribePublicRooms();
+            }
+          });
+        } catch (err) {
+          console.warn('Cloud multiplayer unavailable, running in instant mode:', err);
+          this.setCloudBadge(false);
+        }
+      }
+
+      setCloudBadge(online) {
+        const badge = document.getElementById('cloudStatusBadge');
+        if (!badge) return;
+        if (online) {
+          badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20';
+          badge.innerHTML = `<i class="fa-solid fa-wifi mr-1"></i><span>${this.t('onlineReady')}</span>`;
+        } else {
+          badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20';
+          badge.innerHTML = `<i class="fa-solid fa-bolt mr-1"></i><span>Local Mode</span>`;
+        }
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* PROFILE & STATS PERSISTENCE (STRICT PATH RULE 1)                         */
+      /* ------------------------------------------------------------------------ */
+      async loadProfileFromCloud() {
+        if (!this.firebaseReady || !this.user) return;
+        try {
+          const ref = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'profile', 'main');
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            const data = snap.data();
+            this.profile = { ...this.profile, ...data };
+            document.getElementById('inputNickname').value = this.profile.nickname;
+            this.refreshIdentityUI();
+          } else {
+            await this.saveProfileToCloud();
+          }
+        } catch (e) {
+          console.warn('Profile load warning:', e);
+        }
+      }
+
+      async saveProfileToCloud() {
+        this.refreshIdentityUI();
+        if (!this.firebaseReady || !this.user) return;
+        try {
+          const ref = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'profile', 'main');
+          await setDoc(ref, this.profile, { merge: true });
+        } catch (e) {
+          console.warn('Profile save warning:', e);
+        }
+      }
+
+      renderAvatarPicker() {
+        const grid = document.getElementById('avatarGrid');
+        grid.innerHTML = AVATARS.map(av => `
+          <button onclick="window.app.selectAvatar('${av}')" data-av="${av}"
+            class="avatar-choice h-9 rounded-xl flex items-center justify-center text-lg bg-slate-100 hover:bg-sky-500/20 dark:bg-slate-800 dark:hover:bg-sky-500/20 border border-transparent transition">
+            ${av}
+          </button>
+        `).join('');
+      }
+
+      selectAvatar(av) {
+        this.profile.avatar = av;
+        this.sfx.flip();
+        this.saveProfileToCloud();
+      }
+
+      updateIdentityFromInput() {
+        const raw = document.getElementById('inputNickname').value.trim();
+        if (raw.length > 0) {
+          this.profile.nickname = raw.slice(0, 18);
+          this.saveProfileToCloud();
+        }
+      }
+
+      refreshIdentityUI() {
+        document.getElementById('homeBigAvatar').textContent = this.profile.avatar;
+        document.getElementById('navAvatarIcon').textContent = this.profile.avatar;
+        document.getElementById('navNickname').textContent = this.profile.nickname;
+
+        document.querySelectorAll('.avatar-choice').forEach(btn => {
+          const active = btn.getAttribute('data-av') === this.profile.avatar;
+          btn.classList.toggle('border-sky-500', active);
+          btn.classList.toggle('bg-sky-500/15', active);
+        });
+
+        document.getElementById('statMiniGames').textContent = this.profile.gamesPlayed || 0;
+        document.getElementById('statMiniWins').textContent = this.profile.wins || 0;
+        document.getElementById('statMiniBest').textContent =
+          this.profile.bestRoundScore !== null && this.profile.bestRoundScore !== undefined
+            ? this.profile.bestRoundScore
+            : '—';
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* PUBLIC ROOMS BROWSER (RULE 1 + RULE 2 SIMPLE COLLECTION QUERY)           */
+      /* ------------------------------------------------------------------------ */
+      subscribePublicRooms() {
+        if (!this.firebaseReady || !this.user) return;
+        if (this.unsubPublicRooms) this.unsubPublicRooms();
+
+        const roomsCol = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'skymo_rooms');
+        this.unsubPublicRooms = onSnapshot(
+          roomsCol,
+          (snapshot) => {
+            const now = Date.now();
+            const openRooms = [];
+            snapshot.forEach(docSnap => {
+              const d = docSnap.data();
+              // Filter in JS memory (RULE 2: no compound Firestore queries)
+              if (d && d.isPublic && d.status === 'lobby' && (now - (d.updatedAt || 0) < 3600000)) {
+                openRooms.push(d);
+              }
+            });
+            openRooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            this.publicRoomsCache = openRooms;
+            this.renderPublicRoomsList();
+          },
+          (err) => console.warn('Public rooms listener error:', err)
+        );
+      }
+
+      renderPublicRoomsList() {
+        const container = document.getElementById('publicRoomsList');
+        const badge = document.getElementById('publicRoomCountBadge');
+        badge.textContent = `${this.publicRoomsCache.length} open`;
+
+        if (this.publicRoomsCache.length === 0) {
+          container.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400 dark:text-slate-500 text-xs gap-2">
+              <i class="fa-solid fa-satellite-dish text-2xl opacity-50"></i>
+              <p>${this.t('noPublicRooms')}</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = this.publicRoomsCache.map(rm => {
+          const pCount = Array.isArray(rm.players) ? rm.players.length : 1;
+          const presetLabel = rm.rules?.presetName || 'Custom';
+          return `
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-between gap-2 hover:border-sky-500/50 transition">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-xs sm:text-sm truncate">${this.escapeHtml(rm.hostName || 'Host')}'s Table</span>
+                  <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400">${rm.code}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
+                  <span>${this.escapeHtml(presetLabel)} (${rm.rules?.rows || 3}×${rm.rules?.cols || 4})</span>
+                  <span>•</span>
+                  <span class="font-semibold text-emerald-600 dark:text-emerald-400">${pCount} / ∞ players</span>
+                </div>
+              </div>
+              <button onclick="window.app.joinOnlineRoom('${rm.code}')" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs shrink-0 shadow-sm transition">
+                ${this.t('joinBtn')}
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* ROOM CREATION, JOINING & SOLO SANDBOX                                    */
+      /* ------------------------------------------------------------------------ */
+      generateRoomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        return code;
+      }
+
+      getDefaultRules() {
+        return {
+          presetName: 'Modern',
+          rows: 3,
+          cols: 4,
+          initialFlips: 2,
+          autoFlipInit: 'manual',
+          clearCols: true,
+          clearRows: true,
+          targetScore: 100,
+          penalty: 'x2',
+          turnTimer: 30,
+          reshuffleSeats: 'never',
+          showScore: true,
+          botSpeed: 260
+        };
+      }
+
+      makePlayerEntry(id, name, avatar, isBot = false, botSkill = 'smart') {
+        return {
+          id,
+          name,
+          avatar,
+          isBot,
+          botSkill,
+          totalScore: 0,
+          roundScores: [],
+          vals: [],     // flat card values length rows*cols
+          states: [],   // 0=hidden, 1=face-up, 2=cleared
+          initReady: false
+        };
+      }
+
+      async createOnlineRoom(forcePublic = null) {
+        this.updateIdentityFromInput();
+        const isPublic = forcePublic !== null ? forcePublic : document.getElementById('chkPublicRoom').checked;
+        const code = this.generateRoomCode();
+
+        const me = this.makePlayerEntry(this.userId, this.profile.nickname, this.profile.avatar, false);
+        const newRoom = {
+          code,
+          hostId: this.userId,
+          hostName: this.profile.nickname,
+          isPublic,
+          status: 'lobby', // 'lobby' | 'initial_flips' | 'playing' | 'round_end' | 'game_over'
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          rules: this.getDefaultRules(),
+          players: [me],
+          roundNumber: 1,
+          numDecks: 1,
+          deck: [],
+          discardPile: [],
+          turnIndex: 0,
+          drawnCard: null,
+          drawnBy: null,
+          closerId: null,
+          finalTurnRemainingIds: [],
+          turnDeadline: 0,
+          initFlipDeadline: 0,
+          lastActionText: 'Lobby created — No player cap (∞)!',
+          moveLog: [`✨ ${this.profile.nickname} created room ${code} (Max Players: ∞)`],
+          chat: [],
+          lastReaction: null
+        };
+
+        if (!this.firebaseReady || !this.user) {
+          // Seamless fallback to local room if offline
+          this.sessionMode = 'local';
+          this.roomCode = code;
+          this.roomData = newRoom;
+          this.enterLobbyUI();
+          this.showToast('Created local room ' + code);
+          return;
+        }
+
+        try {
+          const roomRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'skymo_rooms', code);
+          await setDoc(roomRef, newRoom);
+          this.sessionMode = 'online';
+          this.roomCode = code;
+          this.subscribeToRoom(code);
+          this.showToast(`Room ${code} created! Unlimited players can join.`);
+        } catch (err) {
+          console.error('Create room error:', err);
+          this.showToast('Could not reach cloud, starting local room instead.');
+          this.sessionMode = 'local';
+          this.roomCode = code;
+          this.roomData = newRoom;
+          this.enterLobbyUI();
+        }
+      }
+
+      async joinRoomByCodeInput() {
+        const raw = document.getElementById('inputJoinCode').value.trim().toUpperCase();
+        if (!raw || raw.length < 4) {
+          this.showToast('Please enter a valid 6-character Room Code.');
+          return;
+        }
+        await this.joinOnlineRoom(raw);
+      }
+
+      async joinOnlineRoom(code) {
+        this.updateIdentityFromInput();
+        if (!this.firebaseReady || !this.user) {
+          this.showToast('Multiplayer connection initializing — try again in a moment.');
+          return;
+        }
+
+        try {
+          const roomRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'skymo_rooms', code);
+          const snap = await getDoc(roomRef);
+          if (!snap.exists()) {
+            this.showToast(`Room ${code} was not found.`);
+            return;
+          }
+
+          const data = snap.data();
+          const players = Array.isArray(data.players) ? [...data.players] : [];
+          const existingIdx = players.findIndex(p => p.id === this.userId);
+
+          // NO PLAYER LIMIT AT ALL! Allow unlimited new players in lobby, OR seamless reconnect mid-match
+          if (existingIdx >= 0) {
+            players[existingIdx].name = this.profile.nickname;
+            players[existingIdx].avatar = this.profile.avatar;
+          } else {
+            if (data.status !== 'lobby') {
+              // Even if match started, allow joining mid-game with dealt hand from shoe or at next round!
+              const newSeat = this.makePlayerEntry(this.userId, this.profile.nickname, this.profile.avatar, false);
+              const totalCells = (data.rules?.rows || 3) * (data.rules?.cols || 4);
+              let deck = Array.isArray(data.deck) ? [...data.deck] : [];
+              if (deck.length < totalCells + 5) {
+                const extra = buildMultiDeckShoe(2, data.rules?.rows || 3, data.rules?.cols || 4);
+                deck = extra.shoe.concat(deck);
+              }
+              newSeat.vals = deck.splice(0, totalCells);
+              newSeat.states = new Array(totalCells).fill(0);
+              const flips = Math.min(totalCells - 1, data.rules?.initialFlips ?? 2);
+              for (let f = 0; f < flips; f++) newSeat.states[f] = 1;
+              newSeat.initReady = true;
+              // Start mid-match joiner at current median score for fairness
+              const avgTotal = players.length
+                ? Math.round(players.reduce((s, p) => s + (p.totalScore || 0), 0) / players.length)
+                : 0;
+              newSeat.totalScore = avgTotal;
+              players.push(newSeat);
+              const moveLog = [...(data.moveLog || []), `🚀 ${this.profile.nickname} joined mid-match! (${players.length}/∞)`].slice(-30);
+              await updateDoc(roomRef, { players, deck, moveLog, updatedAt: Date.now() });
+            } else {
+              players.push(this.makePlayerEntry(this.userId, this.profile.nickname, this.profile.avatar, false));
+              const moveLog = [...(data.moveLog || []), `👋 ${this.profile.nickname} joined (${players.length}/∞)`].slice(-30);
+              await updateDoc(roomRef, { players, moveLog, updatedAt: Date.now() });
+            }
+          }
+
+          this.sessionMode = 'online';
+          this.roomCode = code;
+          this.subscribeToRoom(code);
+          this.showToast(`Joined Room ${code} (${players.length} / ∞ players)`);
+        } catch (err) {
+          console.error('Join room error:', err);
+          this.showToast('Unable to join room. Check code and try again.');
+        }
+      }
+
+      async quickPlayMatchmaking() {
+        if (this.publicRoomsCache.length > 0) {
+          await this.joinOnlineRoom(this.publicRoomsCache[0].code);
+        } else {
+          await this.createOnlineRoom(true);
+        }
+      }
+
+      startSoloLobby(initialBotCount = 3) {
+        this.updateIdentityFromInput();
+        const code = 'SOLO' + Math.floor(10 + Math.random() * 89);
+        const me = this.makePlayerEntry(this.userId, this.profile.nickname, this.profile.avatar, false);
+        this.sessionMode = 'local';
+        this.roomCode = code;
+        this.roomData = {
+          code,
+          hostId: this.userId,
+          hostName: this.profile.nickname,
+          isPublic: false,
+          status: 'lobby',
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          rules: this.getDefaultRules(),
+          players: [me],
+          roundNumber: 1,
+          numDecks: 1,
+          deck: [],
+          discardPile: [],
+          turnIndex: 0,
+          drawnCard: null,
+          drawnBy: null,
+          closerId: null,
+          finalTurnRemainingIds: [],
+          turnDeadline: 0,
+          initFlipDeadline: 0,
+          lastActionText: 'Solo Unlimited Sandbox Ready!',
+          moveLog: [`🎮 Started Solo Unlimited Table`],
+          chat: [],
+          lastReaction: null
+        };
+        if (initialBotCount >= 20) {
+          this.roomData.rules.botSpeed = 75;
+          this.roomData.rules.autoFlipInit = 'auto';
+        }
+        this.addBots(initialBotCount);
+        this.enterLobbyUI();
+      }
+
+      subscribeToRoom(code) {
+        if (this.unsubRoom) this.unsubRoom();
+        const roomRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'skymo_rooms', code);
+        this.unsubRoom = onSnapshot(
+          roomRef,
+          (snap) => {
+            if (!snap.exists()) {
+              this.showToast('Room was closed.');
+              this.resetToHome();
+              return;
+            }
+            this.roomData = snap.data();
+            this.onRoomStateUpdated();
+          },
+          (err) => console.error('Room snapshot error:', err)
+        );
+      }
+
+      async pushRoomPatch(patch) {
+        if (!this.roomData) return;
+        patch.updatedAt = Date.now();
+        if (this.sessionMode === 'local') {
+          this.roomData = { ...this.roomData, ...patch };
+          this.onRoomStateUpdated();
+          return;
+        }
+        if (this.sessionMode === 'online' && this.firebaseReady && this.user && this.roomCode) {
+          try {
+            const roomRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'skymo_rooms', this.roomCode);
+            await updateDoc(roomRef, patch);
+          } catch (err) {
+            console.warn('Room update warning:', err);
+          }
+        }
+      }
+
+      isHost() {
+        return this.roomData && this.roomData.hostId === this.userId;
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* UNLIMITED AI BOTS & CUSTOM RULES MANAGEMENT                              */
+      /* ------------------------------------------------------------------------ */
+      addBots(count) {
+        if (!this.roomData || !this.isHost()) return;
+        const skill = document.getElementById('selectBotSkill')?.value || 'smart';
+        const players = [...this.roomData.players];
+        const existingBotCount = players.filter(p => p.isBot).length;
+
+        for (let i = 0; i < count; i++) {
+          const idx = existingBotCount + i + 1;
+          const baseName = BOT_NAMES[(idx - 1) % BOT_NAMES.length];
+          const label = idx > BOT_NAMES.length ? `${baseName}#${idx}` : baseName;
+          const avatar = AVATARS[(idx + 3) % AVATARS.length];
+          const botId = `bot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${i}`;
+          players.push(this.makePlayerEntry(botId, label, avatar, true, skill));
+        }
+
+        // Helpful auto-tuning when user adds 15+ bots so massive matches run silk-smooth
+        const rules = { ...this.roomData.rules };
+        if (players.length >= 16 && rules.botSpeed > 100) {
+          rules.botSpeed = 75;
+        }
+
+        this.sfx.draw();
+        const moveLog = [...(this.roomData.moveLog || []), `🤖 Added ${count} ${skill} bot(s) — Now ${players.length} / ∞ players`].slice(-30);
+        this.pushRoomPatch({ players, rules, moveLog });
+      }
+
+      removePlayer(targetId) {
+        if (!this.roomData || !this.isHost()) return;
+        if (targetId === this.userId) return;
+        const players = this.roomData.players.filter(p => p.id !== targetId);
+        this.pushRoomPatch({ players });
+      }
+
+      clearAllBots() {
+        if (!this.roomData || !this.isHost()) return;
+        const players = this.roomData.players.filter(p => !p.isBot);
+        this.pushRoomPatch({ players });
+      }
+
+      applyPreset(key, pushToRoom = true) {
+        const p = PRESETS[key];
+        if (!p) return;
+        document.getElementById('ruleRows').value = String(p.rows);
+        document.getElementById('ruleCols').value = String(p.cols);
+        document.getElementById('ruleInitialFlips').value = String(p.initialFlips);
+        document.getElementById('ruleAutoFlipInit').value = p.autoFlipInit;
+        document.getElementById('ruleClearCols').checked = p.clearCols;
+        document.getElementById('ruleClearRows').checked = p.clearRows;
+        document.getElementById('ruleTargetScore').value = String(p.targetScore);
+        document.getElementById('rulePenalty').value = p.penalty;
+        document.getElementById('ruleTurnTimer').value = String(p.turnTimer);
+        document.getElementById('ruleReshuffleSeats').value = p.reshuffleSeats;
+        document.getElementById('ruleShowScore').checked = p.showScore;
+        document.getElementById('ruleBotSpeed').value = String(p.botSpeed);
+
+        this.highlightPresetTab(key, p.desc);
+
+        if (pushToRoom && this.roomData && this.isHost()) {
+          this.pushRoomPatch({
+            rules: {
+              presetName: p.name,
+              rows: p.rows,
+              cols: p.cols,
+              initialFlips: p.initialFlips,
+              autoFlipInit: p.autoFlipInit,
+              clearCols: p.clearCols,
+              clearRows: p.clearRows,
+              targetScore: p.targetScore,
+              penalty: p.penalty,
+              turnTimer: p.turnTimer,
+              reshuffleSeats: p.reshuffleSeats,
+              showScore: p.showScore,
+              botSpeed: p.botSpeed
+            }
+          });
+        }
+      }
+
+      highlightPresetTab(activeKey, descText) {
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          const isMatch = btn.getAttribute('data-preset') === activeKey;
+          btn.className = isMatch
+            ? 'preset-btn py-2 px-1 rounded-xl text-xs font-bold border transition text-center bg-sky-500 text-white border-sky-500 shadow-sm'
+            : 'preset-btn py-2 px-1 rounded-xl text-xs font-bold border transition text-center bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-sky-400';
+        });
+        document.getElementById('presetDescription').textContent = descText;
+      }
+
+      onCustomRuleChange() {
+        if (!this.roomData || !this.isHost()) return;
+        const rows = Math.min(4, Math.max(2, parseInt(document.getElementById('ruleRows').value) || 3));
+        const cols = Math.min(5, Math.max(2, parseInt(document.getElementById('ruleCols').value) || 4));
+        const maxInit = (rows * cols) - 1;
+        let initialFlips = parseInt(document.getElementById('ruleInitialFlips').value);
+        if (isNaN(initialFlips)) initialFlips = 2;
+        initialFlips = Math.min(maxInit, Math.max(0, initialFlips));
+        document.getElementById('ruleInitialFlips').value = String(initialFlips);
+
+        const rules = {
+          presetName: 'Custom',
+          rows,
+          cols,
+          initialFlips,
+          autoFlipInit: document.getElementById('ruleAutoFlipInit').value,
+          clearCols: document.getElementById('ruleClearCols').checked,
+          clearRows: document.getElementById('ruleClearRows').checked,
+          targetScore: Math.max(10, parseInt(document.getElementById('ruleTargetScore').value) || 100),
+          penalty: document.getElementById('rulePenalty').value,
+          turnTimer: parseInt(document.getElementById('ruleTurnTimer').value) || 0,
+          reshuffleSeats: document.getElementById('ruleReshuffleSeats').value,
+          showScore: document.getElementById('ruleShowScore').checked,
+          botSpeed: parseInt(document.getElementById('ruleBotSpeed').value) || 260
+        };
+
+        this.highlightPresetTab('none', `Custom ${rows}×${cols} grid • ${initialFlips} initial face-up • Cap ${rules.targetScore} pts • Max Players: ∞`);
+        this.pushRoomPatch({ rules });
+      }
+
+      syncRulesFormFromRoom() {
+        if (!this.roomData?.rules) return;
+        const r = this.roomData.rules;
+        document.getElementById('ruleRows').value = String(r.rows);
+        document.getElementById('ruleCols').value = String(r.cols);
+        document.getElementById('ruleInitialFlips').value = String(r.initialFlips);
+        document.getElementById('ruleAutoFlipInit').value = r.autoFlipInit || 'manual';
+        document.getElementById('ruleClearCols').checked = !!r.clearCols;
+        document.getElementById('ruleClearRows').checked = !!r.clearRows;
+        document.getElementById('ruleTargetScore').value = String(r.targetScore);
+        document.getElementById('rulePenalty').value = r.penalty || 'x2';
+        document.getElementById('ruleTurnTimer').value = String(r.turnTimer ?? 30);
+        document.getElementById('ruleReshuffleSeats').value = r.reshuffleSeats || 'never';
+        document.getElementById('ruleShowScore').checked = r.showScore !== false;
+        document.getElementById('ruleBotSpeed').value = String(r.botSpeed || 260);
+
+        const presetKey = (r.presetName || '').toLowerCase();
+        if (PRESETS[presetKey]) {
+          this.highlightPresetTab(presetKey, PRESETS[presetKey].desc);
+        } else {
+          this.highlightPresetTab('none', `Custom ${r.rows}×${r.cols} grid • ${r.initialFlips} initial face-up • Cap ${r.targetScore} pts • Max Players: ∞`);
+        }
+
+        // Disable rule inputs for non-hosts
+        const editable = this.isHost();
+        document.querySelectorAll('#rulesControlsContainer select, #rulesControlsContainer input, #presetButtonsRow button').forEach(el => {
+          el.disabled = !editable;
+        });
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* SCREEN TRANSITIONS & LOBBY RENDERING                                     */
+      /* ------------------------------------------------------------------------ */
+      showScreen(name) {
+        document.getElementById('screenHome').classList.toggle('hidden', name !== 'home');
+        document.getElementById('screenHome').classList.toggle('flex', name === 'home');
+
+        document.getElementById('screenLobby').classList.toggle('hidden', name !== 'lobby');
+        document.getElementById('screenLobby').classList.toggle('flex', name === 'lobby');
+
+        document.getElementById('screenGame').classList.toggle('hidden', name !== 'game');
+        document.getElementById('screenGame').classList.toggle('flex', name === 'game');
+
+        const badge = document.getElementById('headerRoomBadge');
+        if (name === 'home' || !this.roomData) {
+          badge.classList.add('hidden');
+          badge.classList.remove('flex');
+        } else {
+          badge.classList.remove('hidden');
+          badge.classList.add('flex');
+          document.getElementById('headerRoomCode').textContent = this.roomData.code;
+          document.getElementById('headerPlayerCount').textContent = `${this.roomData.players.length} / ∞`;
+        }
+      }
+
+      enterLobbyUI() {
+        this.showScreen('lobby');
+        this.renderLobby();
+      }
+
+      onRoomStateUpdated() {
+        if (!this.roomData) return;
+
+        // Check new floating emoji reaction
+        if (this.roomData.lastReaction && this.roomData.lastReaction.id !== this.lastSeenReactionId) {
+          this.lastSeenReactionId = this.roomData.lastReaction.id;
+          this.spawnFloatingEmoji(this.roomData.lastReaction.emoji, this.roomData.lastReaction.sender);
+        }
+
+        this.renderSocialFeed();
+
+        if (this.roomData.status === 'lobby') {
+          document.getElementById('modalScoreboard').classList.add('hidden');
+          this.showScreen('lobby');
+          this.renderLobby();
+        } else {
+          // Auto-switch dense view when 18+ players join for instant readability
+          if (this.roomData.players.length >= 18 && this.galleryView === 'grids' && !this._userPickedView) {
+            this.galleryView = 'compact';
+          }
+          this.showScreen('game');
+          this.renderGameTable();
+
+          if (this.roomData.status === 'round_end' || this.roomData.status === 'game_over') {
+            this.renderScoreboardModal();
+            if (this.roomData.status === 'game_over') {
+              this.recordCareerGameStatsOnce();
+            }
+          } else {
+            document.getElementById('modalScoreboard').classList.add('hidden');
+          }
+        }
+      }
+
+      renderLobby() {
+        const rm = this.roomData;
+        if (!rm) return;
+        const pCount = rm.players.length;
+        const r = rm.rules;
+        const needed = (pCount * r.rows * r.cols) + 60;
+        const estDecks = Math.max(1, Math.ceil(needed / 150));
+
+        document.getElementById('lobbyRoomCode').textContent = rm.code;
+        document.getElementById('headerPlayerCount').textContent = `${pCount} / ∞`;
+        document.getElementById('lobbyModeTypeBadge').textContent =
+          this.sessionMode === 'local' ? 'Solo Sandbox' : (rm.isPublic ? 'Public Room' : 'Private Room');
+        document.getElementById('lobbyDeckEstimate').textContent =
+          `${estDecks} × 150-card Skymo Deck${estDecks > 1 ? 's' : ''} (${estDecks * 150} cards)`;
+
+        document.getElementById('lobbyCountBig').textContent = `${pCount} / ∞ Players`;
+        document.getElementById('lobbyRosterBadge').textContent = `${pCount} / ∞`;
+
+        const isHost = this.isHost();
+        document.getElementById('hostBotToolbar').classList.toggle('hidden', !isHost);
+
+        const startBtn = document.getElementById('btnStartMatch');
+        startBtn.disabled = !isHost || pCount < 2;
+        document.getElementById('lobbyHostHint').textContent = !isHost
+          ? `Waiting for ${rm.hostName} to start...`
+          : (pCount < 2 ? 'Add at least 1 bot or friend to start' : 'Ready! No upper player limit');
+
+        // Render unlimited seats cleanly
+        const grid = document.getElementById('lobbyPlayersGrid');
+        grid.innerHTML = rm.players.map((p, idx) => {
+          const isMe = p.id === this.userId;
+          const isRoomHost = p.id === rm.hostId;
+          return `
+            <div class="relative p-2.5 rounded-xl border ${isMe ? 'bg-sky-500/10 border-sky-500/40' : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200/70 dark:border-slate-700/70'} flex items-center gap-2">
+              <div class="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 flex items-center justify-center text-lg shrink-0 shadow-sm">
+                ${p.avatar}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="font-bold text-xs truncate flex items-center gap-1">
+                  <span>${this.escapeHtml(p.name)}</span>
+                  ${isRoomHost ? '<i class="fa-solid fa-crown text-amber-400 text-[10px]" title="Host"></i>' : ''}
+                </div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400">
+                  ${p.isBot ? `AI • ${p.botSkill}` : (isMe ? 'You' : `Seat #${idx + 1}`)}
+                </div>
+              </div>
+              ${isHost && p.id !== this.userId ? `
+                <button onclick="window.app.removePlayer('${p.id}')" class="w-6 h-6 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-500 text-xs flex items-center justify-center transition" title="Remove">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+        this.syncRulesFormFromRoom();
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* 6. EXACT SKYMO MULTI-DECK RULES ENGINE                                   */
+      /* ------------------------------------------------------------------------ */
+      hostStartMatch() {
+        if (!this.roomData || !this.isHost()) return;
+        if (this.roomData.players.length < 2) {
+          this.showToast('Add at least 1 AI bot or invite a friend to start!');
+          return;
+        }
+        this.recordedGameEndId = null;
+
+        let players = this.roomData.players.map(p => ({
+          ...p,
+          totalScore: 0,
+          roundScores: []
+        }));
+
+        if (this.roomData.rules.reshuffleSeats === 'game' || this.roomData.rules.reshuffleSeats === 'round') {
+          players = this.shuffleArray(players);
+        }
+
+        this.dealNewRound(players, 1, true);
+      }
+
+      dealNewRound(playersList, roundNumber, isNewGame = false) {
+        const r = this.roomData.rules;
+        let players = playersList.map(p => ({ ...p }));
+
+        if (!isNewGame && r.reshuffleSeats === 'round') {
+          players = this.shuffleArray(players);
+        }
+
+        const totalCells = r.rows * r.cols;
+        const { shoe, numDecks } = buildMultiDeckShoe(players.length, r.rows, r.cols);
+
+        // Deal hidden cards to every unlimited player
+        players.forEach(p => {
+          p.vals = shoe.splice(0, totalCells);
+          p.states = new Array(totalCells).fill(0);
+          p.initReady = false;
+
+          // Auto-flip for bots OR if rules specify auto-flip OR 0 initial flips
+          if (r.initialFlips === 0) {
+            p.initReady = true;
+          } else if (p.isBot || r.autoFlipInit === 'auto') {
+            this.performRandomInitialFlips(p, r.initialFlips);
+            this.checkAndClearLinesForPlayer(p, r, []);
+            p.initReady = true;
+          }
+        });
+
+        // Turn 1 card face-up from shoe to start Discard Pile
+        const firstDiscard = shoe.pop();
+        const discardPile = [firstDiscard];
+
+        const allReady = players.every(p => p.initReady);
+        let status = allReady ? 'playing' : 'initial_flips';
+        let turnIndex = 0;
+
+        if (allReady) {
+          turnIndex = this.computeFirstPlayerIndex(players);
+        }
+
+        const now = Date.now();
+        const turnDeadline = (status === 'playing' && r.turnTimer > 0) ? now + (r.turnTimer * 1000) : 0;
+        const initFlipDeadline = (status === 'initial_flips') ? now + 15000 : 0;
+
+        const starterName = players[turnIndex]?.name || 'Player';
+        const lastActionText = status === 'initial_flips'
+          ? `Round ${roundNumber}: Flip ${r.initialFlips} card(s) to begin!`
+          : `Round ${roundNumber} started! ${starterName} has highest visible sum and goes first.`;
+
+        const moveLog = [
+          ...(isNewGame ? [] : (this.roomData.moveLog || [])),
+          `🃏 Round ${roundNumber} dealt (${players.length} players • ${numDecks} deck${numDecks > 1 ? 's' : ''})`
+        ].slice(-30);
+
+        this.turnSubState = 'idle';
+        this.sfx.flip();
+
+        this.pushRoomPatch({
+          status,
+          players,
+          roundNumber,
+          numDecks,
+          deck: shoe,
+          discardPile,
+          turnIndex,
+          drawnCard: null,
+          drawnBy: null,
+          closerId: null,
+          finalTurnRemainingIds: [],
+          turnDeadline,
+          initFlipDeadline,
+          lastActionText,
+          moveLog,
+          gameInstanceId: isNewGame ? ('gm-' + now) : (this.roomData.gameInstanceId || ('gm-' + now))
+        });
+      }
+
+      performRandomInitialFlips(player, count) {
+        const indices = player.states.map((_, idx) => idx);
+        const shuffled = this.shuffleArray(indices);
+        for (let i = 0; i < Math.min(count, shuffled.length); i++) {
+          player.states[shuffled[i]] = 1;
+        }
+      }
+
+      // Official Skymo Rule: Player with HIGHEST sum of initial face-up cards goes first
+      // Tiebreaker: Highest single face-up card
+      computeFirstPlayerIndex(players) {
+        let bestIdx = 0;
+        let bestSum = -9999;
+        let bestSingle = -9999;
+
+        players.forEach((p, idx) => {
+          let sum = 0;
+          let maxCard = -99;
+          for (let i = 0; i < p.vals.length; i++) {
+            if (p.states[i] === 1) {
+              sum += p.vals[i];
+              if (p.vals[i] > maxCard) maxCard = p.vals[i];
+            }
+          }
+          if (sum > bestSum || (sum === bestSum && maxCard > bestSingle)) {
+            bestSum = sum;
+            bestSingle = maxCard;
+            bestIdx = idx;
+          }
+        });
+        return bestIdx;
+      }
+
+      // Ensure draw pile never runs out mid-round even with 100+ players
+      drawOneFromShoe(deck, discardPile) {
+        if (deck.length === 0) {
+          if (discardPile.length > 1) {
+            const topCard = discardPile.pop();
+            const recycled = this.shuffleArray(discardPile.splice(0, discardPile.length));
+            deck.push(...recycled);
+            discardPile.push(topCard);
+          } else {
+            // Emergency extra 150-card Skymo deck injection
+            const extra = buildMultiDeckShoe(1, 3, 4);
+            deck.push(...extra.shoe);
+          }
+        }
+        return deck.pop();
+      }
+
+      // Official Column & Row Clearing Engine (length >= 2 active non-cleared identical face-up cards)
+      checkAndClearLinesForPlayer(player, rules, discardPile) {
+        const rows = rules.rows;
+        const cols = rules.cols;
+        let clearedLinesCount = 0;
+        let changed = true;
+
+        // Loop in case clearing a column creates a remaining row of >=2 identical cards (or vice versa)
+        while (changed) {
+          changed = false;
+
+          // 1. Check Identical Columns (default ON)
+          if (rules.clearCols) {
+            for (let c = 0; c < cols; c++) {
+              const activeIndices = [];
+              for (let r = 0; r < rows; r++) {
+                const idx = r * cols + c;
+                if (player.states[idx] !== 2) activeIndices.push(idx);
+              }
+              if (activeIndices.length >= 2) {
+                const firstVal = player.vals[activeIndices[0]];
+                const allFaceUpAndEqual = activeIndices.every(
+                  idx => player.states[idx] === 1 && player.vals[idx] === firstVal
+                );
+                if (allFaceUpAndEqual) {
+                  activeIndices.forEach(idx => {
+                    player.states[idx] = 2;
+                    discardPile.push(player.vals[idx]);
+                  });
+                  clearedLinesCount++;
+                  changed = true;
+                }
+              }
+            }
+          }
+
+          // 2. Check Identical Rows (when enabled)
+          if (rules.clearRows) {
+            for (let r = 0; r < rows; r++) {
+              const activeIndices = [];
+              for (let c = 0; c < cols; c++) {
+                const idx = r * cols + c;
+                if (player.states[idx] !== 2) activeIndices.push(idx);
+              }
+              if (activeIndices.length >= 2) {
+                const firstVal = player.vals[activeIndices[0]];
+                const allFaceUpAndEqual = activeIndices.every(
+                  idx => player.states[idx] === 1 && player.vals[idx] === firstVal
+                );
+                if (allFaceUpAndEqual) {
+                  activeIndices.forEach(idx => {
+                    player.states[idx] = 2;
+                    discardPile.push(player.vals[idx]);
+                  });
+                  clearedLinesCount++;
+                  changed = true;
+                }
+              }
+            }
+          }
+        }
+
+        if (clearedLinesCount > 0 && player.id === this.userId) {
+          this.profile.linesCleared = (this.profile.linesCleared || 0) + clearedLinesCount;
+          this.saveProfileToCloud();
+        }
+        return clearedLinesCount;
+      }
+
+      hasPlayerRevealedAll(player) {
+        return player.states.every(st => st === 1 || st === 2);
+      }
+
+      calculateVisibleScore(player) {
+        let sum = 0;
+        for (let i = 0; i < player.vals.length; i++) {
+          if (player.states[i] === 1) sum += player.vals[i];
+        }
+        return sum;
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* PLAYER INTERACTIVE TURN HANDLERS                                         */
+      /* ------------------------------------------------------------------------ */
+      async onClickMyCard(cardIdx) {
+        const rm = this.roomData;
+        if (!rm) return;
+        const meIdx = rm.players.findIndex(p => p.id === this.userId);
+        if (meIdx < 0) return;
+        const me = rm.players[meIdx];
+
+        // PHASE A: Initial Face-Up Card Selection
+        if (rm.status === 'initial_flips') {
+          if (me.initReady || me.states[cardIdx] !== 0) return;
+          const players = rm.players.map(p => ({ ...p, vals: [...p.vals], states: [...p.states] }));
+          const myCopy = players[meIdx];
+          myCopy.states[cardIdx] = 1;
+
+          const flippedSoFar = myCopy.states.filter(s => s === 1).length;
+          const discardPile = [...rm.discardPile];
+          if (flippedSoFar >= rm.rules.initialFlips) {
+            myCopy.initReady = true;
+            this.checkAndClearLinesForPlayer(myCopy, rm.rules, discardPile);
+          }
+          this.sfx.flip();
+
+          const allReady = players.every(p => p.initReady);
+          if (allReady) {
+            const firstIdx = this.computeFirstPlayerIndex(players);
+            const turnDeadline = rm.rules.turnTimer > 0 ? Date.now() + rm.rules.turnTimer * 1000 : 0;
+            await this.pushRoomPatch({
+              players,
+              discardPile,
+              status: 'playing',
+              turnIndex: firstIdx,
+              turnDeadline,
+              initFlipDeadline: 0,
+              lastActionText: `All cards ready! ${players[firstIdx].name} goes first.`
+            });
+          } else {
+            await this.pushRoomPatch({ players, discardPile });
+          }
+          return;
+        }
+
+        // PHASE B: Regular Turn Actions
+        if (rm.status !== 'playing' || rm.turnIndex !== meIdx) return;
+        if (me.states[cardIdx] === 2) return; // Already cleared slot
+
+        // Case 1: Swapping top discard card with chosen grid card
+        if (this.turnSubState === 'discard_selected' && rm.drawnCard === null) {
+          await this.executeMoveSwapDiscard(meIdx, cardIdx);
+          return;
+        }
+
+        // Case 2: Swapping drawn deck card with chosen grid card
+        if (rm.drawnCard !== null && rm.drawnBy === this.userId && this.turnSubState !== 'must_flip_after_discard') {
+          await this.executeMoveSwapDrawn(meIdx, cardIdx);
+          return;
+        }
+
+        // Case 3: Player clicked "Discard & Flip" and now clicks a face-down card to flip
+        if (rm.drawnCard !== null && rm.drawnBy === this.userId && this.turnSubState === 'must_flip_after_discard') {
+          if (me.states[cardIdx] !== 0) {
+            this.showToast('Pick a face-down card to flip!');
+            return;
+          }
+          await this.executeMoveDiscardDrawnAndFlip(meIdx, cardIdx);
+        }
+      }
+
+      async onClickDrawPile() {
+        const rm = this.roomData;
+        if (!rm || rm.status !== 'playing') return;
+        const meIdx = rm.players.findIndex(p => p.id === this.userId);
+        if (rm.turnIndex !== meIdx) return;
+        if (rm.drawnCard !== null) return; // Already drew a card this turn
+
+        const deck = [...rm.deck];
+        const discardPile = [...rm.discardPile];
+        const drawnCard = this.drawOneFromShoe(deck, discardPile);
+
+        this.turnSubState = 'drawn_ready';
+        this.sfx.draw();
+
+        await this.pushRoomPatch({
+          deck,
+          discardPile,
+          drawnCard,
+          drawnBy: this.userId,
+          lastActionText: `${rm.players[meIdx].name} drew a card from the deck.`
+        });
+      }
+
+      onClickDiscardPile() {
+        const rm = this.roomData;
+        if (!rm || rm.status !== 'playing') return;
+        const meIdx = rm.players.findIndex(p => p.id === this.userId);
+        if (rm.turnIndex !== meIdx) return;
+
+        // If player already drew from deck, clicking Discard Pile triggers "Discard & Flip" mode!
+        if (rm.drawnCard !== null && rm.drawnBy === this.userId) {
+          this.onClickDiscardAndFlip();
+          return;
+        }
+
+        if (rm.discardPile.length === 0) return;
+        this.turnSubState = this.turnSubState === 'discard_selected' ? 'idle' : 'discard_selected';
+        this.sfx.draw();
+        this.renderGameTable();
+      }
+
+      onClickDiscardAndFlip() {
+        const rm = this.roomData;
+        if (!rm || rm.status !== 'playing') return;
+        const meIdx = rm.players.findIndex(p => p.id === this.userId);
+        if (rm.turnIndex !== meIdx) return;
+        if (rm.drawnCard === null || rm.drawnBy !== this.userId) return;
+
+        // Verify player actually has at least 1 hidden card; if none, they wouldn't be taking a turn
+        const hasHidden = rm.players[meIdx].states.some(s => s === 0);
+        if (!hasHidden) return;
+
+        this.turnSubState = 'must_flip_after_discard';
+        this.sfx.flip();
+        this.renderGameTable();
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* ATOMIC TURN EXECUTION & FINAL LAP / SCORING ENGINE                       */
+      /* ------------------------------------------------------------------------ */
+      async executeMoveSwapDiscard(playerIdx, cardIdx) {
+        const rm = this.roomData;
+        const players = rm.players.map(p => ({ ...p, vals: [...p.vals], states: [...p.states] }));
+        const actor = players[playerIdx];
+        const discardPile = [...rm.discardPile];
+        const takenVal = discardPile.pop();
+        const replacedVal = actor.vals[cardIdx];
+
+        actor.vals[cardIdx] = takenVal;
+        actor.states[cardIdx] = 1;
+        discardPile.push(replacedVal);
+
+        const cleared = this.checkAndClearLinesForPlayer(actor, rm.rules, discardPile);
+        if (cleared > 0) this.sfx.clearLine(); else this.sfx.swap();
+
+        this.turnSubState = 'idle';
+        const msg = `${actor.avatar} ${actor.name} took ${takenVal} from discard for ${replacedVal}${cleared ? ` & cleared ${cleared} line(s)! 🎉` : ''}`;
+        await this.completeTurnAndAdvance(players, rm.deck, discardPile, playerIdx, msg);
+      }
+
+      async executeMoveSwapDrawn(playerIdx, cardIdx) {
+        const rm = this.roomData;
+        const players = rm.players.map(p => ({ ...p, vals: [...p.vals], states: [...p.states] }));
+        const actor = players[playerIdx];
+        const discardPile = [...rm.discardPile];
+        const drawnVal = rm.drawnCard;
+        const replacedVal = actor.vals[cardIdx];
+
+        actor.vals[cardIdx] = drawnVal;
+        actor.states[cardIdx] = 1;
+        discardPile.push(replacedVal);
+
+        const cleared = this.checkAndClearLinesForPlayer(actor, rm.rules, discardPile);
+        if (cleared > 0) this.sfx.clearLine(); else this.sfx.swap();
+
+        this.turnSubState = 'idle';
+        const msg = `${actor.avatar} ${actor.name} swapped drawn card (${drawnVal}) for ${replacedVal}${cleared ? ` & cleared ${cleared} line(s)! 🎉` : ''}`;
+        await this.completeTurnAndAdvance(players, rm.deck, discardPile, playerIdx, msg);
+      }
+
+      async executeMoveDiscardDrawnAndFlip(playerIdx, flipIdx) {
+        const rm = this.roomData;
+        const players = rm.players.map(p => ({ ...p, vals: [...p.vals], states: [...p.states] }));
+        const actor = players[playerIdx];
+        const discardPile = [...rm.discardPile];
+        const discardedVal = rm.drawnCard;
+
+        discardPile.push(discardedVal);
+        actor.states[flipIdx] = 1;
+        const revealedVal = actor.vals[flipIdx];
+
+        const cleared = this.checkAndClearLinesForPlayer(actor, rm.rules, discardPile);
+        if (cleared > 0) this.sfx.clearLine(); else this.sfx.flip();
+
+        this.turnSubState = 'idle';
+        const msg = `${actor.avatar} ${actor.name} discarded ${discardedVal} & flipped ${revealedVal}${cleared ? ` — cleared ${cleared} line(s)! 🎉` : ''}`;
+        await this.completeTurnAndAdvance(players, rm.deck, discardPile, playerIdx, msg);
+      }
+
+      async completeTurnAndAdvance(players, deck, discardPile, actorIdx, actionMsg) {
+        const rm = this.roomData;
+        const actor = players[actorIdx];
+        let closerId = rm.closerId || null;
+        let finalTurnRemainingIds = Array.isArray(rm.finalTurnRemainingIds) ? [...rm.finalTurnRemainingIds] : [];
+        const moveLog = [...(rm.moveLog || []), actionMsg].slice(-30);
+
+        // Did this player close the round?
+        if (!closerId && this.hasPlayerRevealedAll(actor)) {
+          closerId = actor.id;
+          finalTurnRemainingIds = players.filter(p => p.id !== actor.id).map(p => p.id);
+          moveLog.push(`🏁 ${actor.name} revealed all cards! FINAL TURN for everyone else!`);
+          this.sfx.roundClose();
+        } else if (closerId) {
+          // Remove acting player from remaining final-lap list
+          finalTurnRemainingIds = finalTurnRemainingIds.filter(id => id !== actor.id);
+        }
+
+        // Check if Final Lap is finished (or 1-player edge case)
+        if (closerId && finalTurnRemainingIds.length === 0) {
+          await this.scoreAndFinishRound(players, deck, discardPile, closerId, moveLog);
+          return;
+        }
+
+        // Find next active player seat
+        let nextIdx = (actorIdx + 1) % players.length;
+        if (closerId) {
+          for (let step = 0; step < players.length; step++) {
+            const candidateIdx = (actorIdx + 1 + step) % players.length;
+            if (finalTurnRemainingIds.includes(players[candidateIdx].id)) {
+              nextIdx = candidateIdx;
+              break;
+            }
+          }
+        }
+
+        const turnDeadline = rm.rules.turnTimer > 0 ? Date.now() + (rm.rules.turnTimer * 1000) : 0;
+
+        await this.pushRoomPatch({
+          players,
+          deck,
+          discardPile,
+          turnIndex: nextIdx,
+          drawnCard: null,
+          drawnBy: null,
+          closerId,
+          finalTurnRemainingIds,
+          turnDeadline,
+          lastActionText: actionMsg,
+          moveLog
+        });
+      }
+
+      // Official Skymo End-of-Round Reveal, Line Clear & Closer Penalty Engine
+      async scoreAndFinishRound(players, deck, discardPile, closerId, moveLog) {
+        const rm = this.roomData;
+        const r = rm.rules;
+
+        // 1. Reveal all remaining hidden cards & clear any newly completed columns/rows!
+        const rawScores = {};
+        players.forEach(p => {
+          for (let i = 0; i < p.states.length; i++) {
+            if (p.states[i] === 0) p.states[i] = 1;
+          }
+          this.checkAndClearLinesForPlayer(p, r, discardPile);
+          rawScores[p.id] = this.calculateVisibleScore(p);
+        });
+
+        // 2. Check Closer Penalty: closer must have STRICTLY lowest raw score among all players
+        const closerRaw = closerId ? rawScores[closerId] : null;
+        let closerPenalized = false;
+        if (closerId !== null && closerId !== undefined && r.penalty !== 'none') {
+          const otherScores = players.filter(p => p.id !== closerId).map(p => rawScores[p.id]);
+          const minOther = Math.min(...otherScores);
+          // Ties trigger penalty!
+          if (closerRaw >= minOther) {
+            closerPenalized = true;
+          }
+        }
+
+        // 3. Apply final round scores and update cumulative totals
+        players.forEach(p => {
+          let finalRoundPts = rawScores[p.id];
+          if (p.id === closerId && closerPenalized) {
+            if (r.penalty === 'x2' && finalRoundPts > 0) {
+              finalRoundPts = finalRoundPts * 2;
+            } else if (r.penalty === 'plus10') {
+              finalRoundPts = finalRoundPts + 10;
+            } else if (r.penalty === 'both') {
+              finalRoundPts = (finalRoundPts > 0 ? finalRoundPts * 2 : finalRoundPts) + 10;
+            }
+          }
+          p.lastRoundRaw = rawScores[p.id];
+          p.lastRoundFinal = finalRoundPts;
+          p.lastRoundPenalized = (p.id === closerId && closerPenalized);
+          p.roundScores = [...(p.roundScores || []), finalRoundPts];
+          p.totalScore = (p.totalScore || 0) + finalRoundPts;
+        });
+
+        // Update personal round stats for local human
+        const me = players.find(p => p.id === this.userId);
+        if (me) {
+          this.profile.totalRounds = (this.profile.totalRounds || 0) + 1;
+          this.profile.sumRoundScores = (this.profile.sumRoundScores || 0) + me.lastRoundFinal;
+          if (this.profile.bestRoundScore === null || this.profile.bestRoundScore === undefined || me.lastRoundFinal < this.profile.bestRoundScore) {
+            this.profile.bestRoundScore = me.lastRoundFinal;
+          }
+          this.saveProfileToCloud();
+        }
+
+        // 4. Did any player reach or pass targetScore cap?
+        const someoneHitCap = players.some(p => p.totalScore >= r.targetScore);
+        const newStatus = someoneHitCap ? 'game_over' : 'round_end';
+
+        if (closerPenalized) {
+          const closerObj = players.find(p => p.id === closerId);
+          moveLog.push(`⚠️ Closer Penalty! ${closerObj?.name} did not have strictly lowest score (${closerObj?.lastRoundRaw} → ${closerObj?.lastRoundFinal} pts).`);
+        }
+
+        if (someoneHitCap) {
+          const minTotal = Math.min(...players.map(p => p.totalScore));
+          const winners = players.filter(p => p.totalScore === minTotal).map(p => p.name).join(', ');
+          moveLog.push(`🏆 GAME OVER! Winner (Lowest Score ${minTotal} pts): ${winners}!`);
+        } else {
+          moveLog.push(`📊 Round ${rm.roundNumber} complete!`);
+        }
+
+        this.sfx.clearLine();
+
+        await this.pushRoomPatch({
+          status: newStatus,
+          players,
+          deck,
+          discardPile,
+          drawnCard: null,
+          drawnBy: null,
+          turnDeadline: 0,
+          lastActionText: someoneHitCap ? 'Game Over! Final Podium Ready.' : `Round ${rm.roundNumber} Complete!`,
+          moveLog: moveLog.slice(-30)
+        });
+      }
+
+      hostAdvanceRoundOrRematch() {
+        if (!this.roomData || !this.isHost()) return;
+        if (this.roomData.status === 'round_end') {
+          this.dealNewRound(this.roomData.players, (this.roomData.roundNumber || 1) + 1, false);
+        } else if (this.roomData.status === 'game_over') {
+          this.hostStartMatch();
+        }
+      }
+
+      recordCareerGameStatsOnce() {
+        const rm = this.roomData;
+        if (!rm || rm.status !== 'game_over') return;
+        const gid = rm.gameInstanceId || rm.code + '-' + rm.roundNumber;
+        if (this.recordedGameEndId === gid) return;
+        this.recordedGameEndId = gid;
+
+        const me = rm.players.find(p => p.id === this.userId);
+        if (!me) return;
+        const minTotal = Math.min(...rm.players.map(p => p.totalScore));
+        this.profile.gamesPlayed = (this.profile.gamesPlayed || 0) + 1;
+        if (me.totalScore === minTotal) {
+          this.profile.wins = (this.profile.wins || 0) + 1;
+        }
+        this.saveProfileToCloud();
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* 7. SMART AI BOT ENGINE & HOST TIMEOUT WATCHDOG                           */
+      /* ------------------------------------------------------------------------ */
+      hostWatchdogTick() {
+        const rm = this.roomData;
+        if (!rm || !this.isHost()) return;
+        const now = Date.now();
+
+        // 1. Auto-complete initial flips after 15s so 50-player rooms never stall on AFK players
+        if (rm.status === 'initial_flips' && rm.initFlipDeadline > 0 && now >= rm.initFlipDeadline) {
+          const players = rm.players.map(p => ({ ...p, vals: [...p.vals], states: [...p.states] }));
+          const discardPile = [...rm.discardPile];
+          players.forEach(p => {
+            if (!p.initReady) {
+              const currentUp = p.states.filter(s => s === 1).length;
+              const remaining = Math.max(0, rm.rules.initialFlips - currentUp);
+              const hiddenIdx = p.states.map((s, idx) => s === 0 ? idx : -1).filter(idx => idx >= 0);
+              const pick = this.shuffleArray(hiddenIdx).slice(0, remaining);
+              pick.forEach(i => { p.states[i] = 1; });
+              this.checkAndClearLinesForPlayer(p, rm.rules, discardPile);
+              p.initReady = true;
+            }
+          });
+          const firstIdx = this.computeFirstPlayerIndex(players);
+          const turnDeadline = rm.rules.turnTimer > 0 ? now + rm.rules.turnTimer * 1000 : 0;
+          this.pushRoomPatch({
+            players,
+            discardPile,
+            status: 'playing',
+            turnIndex: firstIdx,
+            turnDeadline,
+            initFlipDeadline: 0,
+            lastActionText: `Auto-flipped remaining initial cards. ${players[firstIdx].name} starts!`
+          });
+          return;
+        }
+
+        if (rm.status !== 'playing') return;
+        const currentActor = rm.players[rm.turnIndex];
+        if (!currentActor) return;
+
+        // 2. Schedule AI Bot Turn
+        if (currentActor.isBot) {
+          if (!this._botBusyKey || this._botBusyKey !== `${rm.roundNumber}-${rm.turnIndex}-${rm.updatedAt}`) {
+            this._botBusyKey = `${rm.roundNumber}-${rm.turnIndex}-${rm.updatedAt}`;
+            const delay = this.turboBotsOverride ? 45 : (rm.rules.botSpeed || 260);
+            clearTimeout(this.botActionTimeout);
+            this.botActionTimeout = setTimeout(() => {
+              this.runBotTurn(rm.turnIndex);
+            }, delay);
+          }
+          return;
+        }
+
+        // 3. Human Turn Timeout Auto-Play (so massive lobbies never stall)
+        if (rm.rules.turnTimer > 0 && rm.turnDeadline > 0 && now >= rm.turnDeadline) {
+          this.runBotTurn(rm.turnIndex, true);
+        }
+      }
+
+      async runBotTurn(actorIdx, isTimeoutAutoPlay = false) {
+        const rm = this.roomData;
+        if (!rm || rm.status !== 'playing' || !this.isHost() || rm.turnIndex !== actorIdx) return;
+
+        const actor = rm.players[actorIdx];
+        const skill = isTimeoutAutoPlay ? 'smart' : (actor.botSkill || 'smart');
+        const rules = rm.rules;
+        const topDiscard = rm.discardPile[rm.discardPile.length - 1];
+
+        // Helper: find if placing cardVal can match an existing face-up card in same column or row
+        const findLineMatchSlot = (cardVal) => {
+          if (skill === 'casual' || cardVal > 9) return -1;
+          const cols = rules.cols;
+          const rows = rules.rows;
+
+          // Look for columns where at least 1 card already equals cardVal and target slot != cardVal
+          if (rules.clearCols) {
+            for (let c = 0; c < cols; c++) {
+              let matchCount = 0;
+              let candidateIdx = -1;
+              for (let r = 0; r < rows; r++) {
+                const idx = r * cols + c;
+                if (actor.states[idx] === 2) continue;
+                if (actor.states[idx] === 1 && actor.vals[idx] === cardVal) matchCount++;
+                else if (actor.states[idx] === 0 || actor.vals[idx] > cardVal) candidateIdx = idx;
+              }
+              if (matchCount >= 1 && candidateIdx >= 0) return candidateIdx;
+            }
+          }
+          // Look for rows if clearRows is enabled
+          if (rules.clearRows && skill === 'ruthless') {
+            for (let r = 0; r < rows; r++) {
+              let matchCount = 0;
+              let candidateIdx = -1;
+              for (let c = 0; c < cols; c++) {
+                const idx = r * cols + c;
+                if (actor.states[idx] === 2) continue;
+                if (actor.states[idx] === 1 && actor.vals[idx] === cardVal) matchCount++;
+                else if (actor.states[idx] === 0 || actor.vals[idx] > cardVal) candidateIdx = idx;
+              }
+              if (matchCount >= 1 && candidateIdx >= 0) return candidateIdx;
+            }
+          }
+          return -1;
+        };
+
+        // Helper: pick best slot to replace with incoming cardVal
+        const pickBestSwapSlot = (cardVal) => {
+          const lineSlot = findLineMatchSlot(cardVal);
+          if (lineSlot >= 0) return lineSlot;
+
+          // Find highest visible card > cardVal
+          let highestIdx = -1;
+          let highestVal = -99;
+          const hiddenIndices = [];
+          for (let i = 0; i < actor.vals.length; i++) {
+            if (actor.states[i] === 1 && actor.vals[i] > highestVal) {
+              highestVal = actor.vals[i];
+              highestIdx = i;
+            } else if (actor.states[i] === 0) {
+              hiddenIndices.push(i);
+            }
+          }
+
+          // Avoid closing round prematurely if bot has high visible points (Ruthless / Smart)
+          const hiddenLeft = hiddenIndices.length;
+          const myVis = this.calculateVisibleScore(actor);
+          if (skill !== 'casual' && hiddenLeft === 1 && myVis > 10 && highestIdx >= 0 && highestVal > cardVal) {
+            return highestIdx;
+          }
+
+          // Replace a high visible card if gain is bigger than expected hidden average (~4.5)
+          if (highestIdx >= 0 && (highestVal - cardVal) >= 5) {
+            return highestIdx;
+          }
+          if (hiddenIndices.length > 0 && cardVal <= 4) {
+            return hiddenIndices[Math.floor(Math.random() * hiddenIndices.length)];
+          }
+          if (highestIdx >= 0 && highestVal > cardVal) {
+            return highestIdx;
+          }
+          if (hiddenIndices.length > 0) {
+            return hiddenIndices[Math.floor(Math.random() * hiddenIndices.length)];
+          }
+          return highestIdx >= 0 ? highestIdx : actor.states.findIndex(s => s !== 2);
+        };
+
+        // If human timed out mid-draw, finish using rm.drawnCard
+        if (rm.drawnCard !== null) {
+          const drawn = rm.drawnCard;
+          const hiddenIndices = actor.states.map((s, idx) => s === 0 ? idx : -1).filter(i => i >= 0);
+          if (drawn <= 4 || hiddenIndices.length === 0) {
+            await this.executeMoveSwapDrawn(actorIdx, pickBestSwapSlot(drawn));
+          } else {
+            const flipTarget = hiddenIndices[Math.floor(Math.random() * hiddenIndices.length)];
+            await this.executeMoveDiscardDrawnAndFlip(actorIdx, flipTarget);
+          }
+          return;
+        }
+
+        // Step 1: Decide whether to take top Discard
+        const discardThreshold = skill === 'casual' ? 3 : (skill === 'ruthless' ? 4 : 3);
+        const lineMatchForDiscard = findLineMatchSlot(topDiscard);
+
+        let highestVis = -99;
+        for (let i = 0; i < actor.vals.length; i++) {
+          if (actor.states[i] === 1 && actor.vals[i] > highestVis) highestVis = actor.vals[i];
+        }
+
+        const shouldTakeDiscard =
+          topDiscard !== undefined &&
+          (topDiscard <= discardThreshold ||
+           lineMatchForDiscard >= 0 ||
+           (highestVis >= 9 && (highestVis - topDiscard) >= 6));
+
+        if (shouldTakeDiscard) {
+          const targetIdx = pickBestSwapSlot(topDiscard);
+          if (targetIdx >= 0) {
+            await this.executeMoveSwapDiscard(actorIdx, targetIdx);
+            return;
+          }
+        }
+
+        // Step 2: Otherwise draw from Deck and evaluate in one crisp step
+        const deck = [...rm.deck];
+        const discardPile = [...rm.discardPile];
+        const drawnVal = this.drawOneFromShoe(deck, discardPile);
+        const players = rm.players.map(p => ({ ...p, vals: [...p.vals], states: [...p.states] }));
+        const botCopy = players[actorIdx];
+
+        const hiddenIndices = botCopy.states.map((s, idx) => s === 0 ? idx : -1).filter(i => i >= 0);
+        const matchSlot = findLineMatchSlot(drawnVal);
+        const wantToKeepDrawn =
+          drawnVal <= 4 ||
+          matchSlot >= 0 ||
+          (highestVis > drawnVal && (highestVis - drawnVal) >= 4) ||
+          hiddenIndices.length === 0;
+
+        let actionMsg = '';
+        if (wantToKeepDrawn) {
+          const slot = pickBestSwapSlot(drawnVal);
+          const oldVal = botCopy.vals[slot];
+          botCopy.vals[slot] = drawnVal;
+          botCopy.states[slot] = 1;
+          discardPile.push(oldVal);
+          const cleared = this.checkAndClearLinesForPlayer(botCopy, rules, discardPile);
+          if (cleared > 0 && !this.turboBotsOverride) this.sfx.clearLine();
+          actionMsg = `${botCopy.avatar} ${botCopy.name} drew & swapped ${drawnVal} for ${oldVal}${cleared ? ` (cleared ${cleared} line!)` : ''}`;
+        } else {
+          discardPile.push(drawnVal);
+          // Avoid flipping final hidden card if visible score is risky and bot can instead swap a 12? No, official rule on discard is must flip a face-down card
+          const flipIdx = hiddenIndices[Math.floor(Math.random() * hiddenIndices.length)];
+          botCopy.states[flipIdx] = 1;
+          const revVal = botCopy.vals[flipIdx];
+          const cleared = this.checkAndClearLinesForPlayer(botCopy, rules, discardPile);
+          if (cleared > 0 && !this.turboBotsOverride) this.sfx.clearLine();
+          actionMsg = `${botCopy.avatar} ${botCopy.name} discarded ${drawnVal} & flipped ${revVal}${cleared ? ` (cleared ${cleared} line!)` : ''}`;
+        }
+
+        if (isTimeoutAutoPlay) actionMsg = `⏱️ Auto-play: ` + actionMsg;
+        await this.completeTurnAndAdvance(players, deck, discardPile, actorIdx, actionMsg);
+      }
+
+      toggleTurboBots() {
+        this.turboBotsOverride = !this.turboBotsOverride;
+        const btn = document.getElementById('btnFastForwardBots');
+        btn.className = this.turboBotsOverride
+          ? 'px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold transition flex items-center gap-1 shadow'
+          : 'px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-bold transition flex items-center gap-1';
+        this.showToast(this.turboBotsOverride ? '⚡ Turbo Bot Turns ON!' : 'Normal Bot Speed restored');
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* 8. SCALABLE GAME TABLE UI RENDERING (2 TO 100+ PLAYERS)                  */
+      /* ------------------------------------------------------------------------ */
+      renderGameTable() {
+        const rm = this.roomData;
+        if (!rm) return;
+        const r = rm.rules;
+        const players = rm.players;
+        const meIdx = players.findIndex(p => p.id === this.userId);
+        const me = meIdx >= 0 ? players[meIdx] : players[0];
+        const currentActor = players[rm.turnIndex] || players[0];
+        const isMyTurn = (rm.status === 'playing' && meIdx === rm.turnIndex);
+
+        // Turn Chime Notification when turn arrives on local player
+        const turnKey = `${rm.roundNumber}-${rm.turnIndex}-${rm.status}`;
+        if (isMyTurn && this.lastTurnNotifiedKey !== turnKey) {
+          this.lastTurnNotifiedKey = turnKey;
+          this.turnSubState = rm.drawnCard !== null ? 'drawn_ready' : 'idle';
+          this.sfx.turnAlert();
+        }
+
+        // Top Bar Metadata
+        document.getElementById('headerPlayerCount').textContent = `${players.length} / ∞`;
+        document.getElementById('gameRoundNum').textContent = rm.roundNumber || 1;
+        document.getElementById('gameDeckCountText').textContent =
+          `${rm.numDecks || 1} Deck${(rm.numDecks || 1) > 1 ? 's' : ''} • ${rm.deck?.length || 0} left`;
+        document.getElementById('shoeCardsLeftLabel').textContent = `${rm.deck?.length || 0} in shoe`;
+
+        const clearText = r.clearCols && r.clearRows ? 'Cols + Rows' : (r.clearCols ? 'Cols Only' : (r.clearRows ? 'Rows Only' : 'No Clears'));
+        document.getElementById('gameRulesSummaryBadge').textContent =
+          `${r.rows}×${r.cols} • ${clearText} • Cap ${r.targetScore}`;
+
+        // Final Turn Banner
+        const finalBanner = document.getElementById('finalTurnBanner');
+        if (rm.closerId) {
+          const closerName = players.find(p => p.id === rm.closerId)?.name || 'Player';
+          finalBanner.classList.remove('hidden');
+          finalBanner.classList.add('flex');
+          document.getElementById('finalTurnText').textContent =
+            `FINAL TURN! (${closerName} closed • ${rm.finalTurnRemainingIds?.length || 0} left)`;
+        } else {
+          finalBanner.classList.add('hidden');
+          finalBanner.classList.remove('flex');
+        }
+
+        // Prompt Banner
+        this.renderActionPrompt(rm, me, currentActor, isMyTurn);
+
+        // Center Piles (Draw, Active Drawn Slot, Discard)
+        this.renderCenterPiles(rm, isMyTurn);
+
+        // Live Turn Spotlight (Always shows active player's mini grid next to piles)
+        this.renderActiveSpotlight(rm, currentActor);
+
+        // Personal Interactive Grid
+        this.renderMyBoard(rm, me, isMyTurn);
+
+        // Scalable Opponents Gallery (Mini Grids | Compact Dense | Leaderboard)
+        this.renderOpponentsGallery();
+      }
+
+      renderActionPrompt(rm, me, currentActor, isMyTurn) {
+        const avatarEl = document.getElementById('turnIndicatorAvatar');
+        const titleEl = document.getElementById('actionPromptTitle');
+        const subEl = document.getElementById('actionPromptSub');
+        const banner = document.getElementById('actionPromptBanner');
+
+        if (rm.status === 'initial_flips') {
+          avatarEl.textContent = me.avatar;
+          const flipped = me.states.filter(s => s === 1).length;
+          const needed = Math.max(0, rm.rules.initialFlips - flipped);
+          const readyCount = rm.players.filter(p => p.initReady).length;
+          if (!me.initReady) {
+            titleEl.textContent = `Initial Setup: Flip ${needed} more card${needed > 1 ? 's' : ''}!`;
+            subEl.textContent = `Click ${needed} face-down card${needed > 1 ? 's' : ''} in your grid below (${readyCount}/${rm.players.length} players ready).`;
+            banner.className = 'rounded-2xl p-3 sm:px-4 bg-sky-500/20 border-2 border-sky-500 flex items-center justify-between gap-3';
+          } else {
+            titleEl.textContent = `Ready! Waiting for others (${readyCount}/${rm.players.length})...`;
+            subEl.textContent = 'Game begins automatically once initial cards are flipped.';
+            banner.className = 'rounded-2xl p-3 sm:px-4 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3';
+          }
+          return;
+        }
+
+        if (isMyTurn) {
+          avatarEl.textContent = me.avatar;
+          banner.className = 'rounded-2xl p-3 sm:px-4 bg-gradient-to-r from-sky-500/25 via-emerald-500/15 to-indigo-500/15 border-2 border-sky-500 flex items-center justify-between gap-3 shadow-md';
+
+          if (rm.drawnCard !== null) {
+            if (this.turnSubState === 'must_flip_after_discard') {
+              titleEl.textContent = `Flip a Face-Down Card! (Discarding ${rm.drawnCard})`;
+              subEl.textContent = 'Click any face-down card in your grid to reveal it.';
+            } else {
+              titleEl.textContent = `You Drew ${rm.drawnCard} — Swap or Discard & Flip`;
+              subEl.textContent = 'Click any card in your grid to replace it, OR click "Discard & Flip".';
+            }
+          } else if (this.turnSubState === 'discard_selected') {
+            const topD = rm.discardPile[rm.discardPile.length - 1];
+            titleEl.textContent = `Taking Discard (${topD}) — Pick a Grid Card to Swap`;
+            subEl.textContent = 'Click any face-up or face-down card in your grid (or click Discard again to cancel).';
+          } else {
+            titleEl.textContent = 'YOUR TURN — Draw from Deck or Take Top Discard';
+            subEl.textContent = 'Click the Draw Pile to draw a mystery card, or click the Discard Pile to swap it.';
+          }
+        } else {
+          avatarEl.textContent = currentActor?.avatar || '🎴';
+          titleEl.textContent = `${currentActor?.name || 'Player'}'s Turn`;
+          subEl.textContent = rm.lastActionText || 'Playing move...';
+          banner.className = 'rounded-2xl p-3 sm:px-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3';
+        }
+      }
+
+      renderCenterPiles(rm, isMyTurn) {
+        const drawBtn = document.getElementById('btnDrawPile');
+        const discardBtn = document.getElementById('btnDiscardPile');
+        const drawnSlot = document.getElementById('drawnCardSlot');
+        const btnDiscardFlip = document.getElementById('btnDiscardAndFlip');
+
+        const canDraw = isMyTurn && rm.drawnCard === null;
+        drawBtn.classList.toggle('pulse-ring', canDraw);
+        drawBtn.classList.toggle('cursor-pointer', canDraw);
+        drawBtn.classList.toggle('opacity-80', !canDraw);
+
+        // Discard Top Card
+        const topDiscard = rm.discardPile?.length ? rm.discardPile[rm.discardPile.length - 1] : null;
+        if (topDiscard !== null && topDiscard !== undefined) {
+          const colorCls = getCardColorClass(topDiscard);
+          const selected = isMyTurn && this.turnSubState === 'discard_selected';
+          discardBtn.className = `relative w-16 h-24 sm:w-20 sm:h-28 rounded-xl flex items-center justify-center font-card font-bold text-2xl sm:text-3xl shadow-md transition transform ${colorCls} ${selected ? 'ring-4 ring-sky-400 -translate-y-1.5 scale-105' : ''} ${isMyTurn ? 'hover:scale-105 cursor-pointer' : ''}`;
+          discardBtn.textContent = topDiscard;
+        } else {
+          discardBtn.className = 'relative w-16 h-24 sm:w-20 sm:h-28 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-xs text-slate-400';
+          discardBtn.textContent = 'Empty';
+        }
+
+        // Drawn Card Slot
+        if (rm.drawnCard !== null && rm.drawnBy === this.userId) {
+          const cCls = getCardColorClass(rm.drawnCard);
+          drawnSlot.className = `w-16 h-24 sm:w-20 sm:h-28 rounded-xl flex items-center justify-center font-card font-bold text-2xl sm:text-3xl shadow-lg ${cCls} ring-4 ring-amber-400 scale-105 transition-all`;
+          drawnSlot.innerHTML = `${rm.drawnCard}`;
+          const hasHidden = rm.players.find(p => p.id === this.userId)?.states.some(s => s === 0);
+          if (isMyTurn && hasHidden) {
+            btnDiscardFlip.classList.remove('hidden');
+            btnDiscardFlip.textContent = this.turnSubState === 'must_flip_after_discard' ? 'Pick Hidden Card ↓' : this.t('discardAndFlip');
+          } else {
+            btnDiscardFlip.classList.add('hidden');
+          }
+        } else if (rm.drawnCard !== null) {
+          // Another player drew from deck (keep value private until swapped/discarded)
+          drawnSlot.className = 'w-16 h-24 sm:w-20 sm:h-28 rounded-xl skymo-card-back flex items-center justify-center text-white font-bold text-xs shadow-md';
+          drawnSlot.innerHTML = '<span class="z-10">?</span>';
+          btnDiscardFlip.classList.add('hidden');
+        } else {
+          drawnSlot.className = 'w-16 h-24 sm:w-20 sm:h-28 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center text-slate-400 dark:text-slate-600 text-xs font-semibold';
+          drawnSlot.innerHTML = `<i class="fa-regular fa-hand-pointer text-base mb-1 opacity-50"></i><span class="text-[10px]">${this.t('drawnSlot')}</span>`;
+          btnDiscardFlip.classList.add('hidden');
+        }
+      }
+
+      renderActiveSpotlight(rm, actor) {
+        if (!actor) return;
+        const seatNum = rm.players.findIndex(p => p.id === actor.id) + 1;
+        document.getElementById('spotlightSeatBadge').textContent = `Seat #${seatNum} / ${rm.players.length}`;
+        document.getElementById('spotlightLastMove').textContent = rm.lastActionText || '';
+
+        const visPts = this.calculateVisibleScore(actor);
+        const cols = rm.rules.cols;
+
+        let miniCells = '';
+        for (let i = 0; i < actor.vals.length; i++) {
+          const st = actor.states[i];
+          const val = actor.vals[i];
+          const chipCls = getMiniChipBg(val, st);
+          miniCells += `<div class="h-6 rounded-md font-card font-bold text-[11px] flex items-center justify-center ${chipCls}">${st === 1 ? val : (st === 0 ? '?' : '')}</div>`;
+        }
+
+        document.getElementById('spotlightContent').innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="text-xl">${actor.avatar}</span>
+            <span class="font-bold text-xs sm:text-sm truncate max-w-[130px]">${this.escapeHtml(actor.name)}</span>
+            ${rm.rules.showScore ? `<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-500 font-card font-bold text-xs">${visPts} pts</span>` : ''}
+          </div>
+          <div class="grid gap-1 w-full max-w-[180px]" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">
+            ${miniCells}
+          </div>
+        `;
+      }
+
+      renderMyBoard(rm, me, isMyTurn) {
+        if (!me) return;
+        const container = document.getElementById('myBoardContainer');
+        container.className = isMyTurn
+          ? 'bg-white dark:bg-slate-900 border-2 border-sky-500 rounded-2xl p-4 sm:p-5 shadow-lg shadow-sky-500/10 transition-all'
+          : 'bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm transition-all';
+
+        document.getElementById('myBoardAvatar').textContent = me.avatar;
+        document.getElementById('myBoardName').textContent = me.name + ' (You)';
+        document.getElementById('myTurnPill').classList.toggle('hidden', !isMyTurn);
+
+        const visPts = this.calculateVisibleScore(me);
+        const hiddenLeft = me.states.filter(s => s === 0).length;
+        document.getElementById('myBoardSubStatus').textContent = `${hiddenLeft} hidden card${hiddenLeft === 1 ? '' : 's'} remaining`;
+
+        document.getElementById('myScorePillWrap').classList.toggle('hidden', !rm.rules.showScore);
+        document.getElementById('myVisiblePts').textContent = visPts;
+        document.getElementById('myTotalPts').textContent = me.totalScore || 0;
+
+        // Determine which cards are clickable right now
+        const canPickInitial = rm.status === 'initial_flips' && !me.initReady;
+        const canSwapAny = isMyTurn && (this.turnSubState === 'discard_selected' || (rm.drawnCard !== null && this.turnSubState !== 'must_flip_after_discard'));
+        const canFlipHiddenOnly = isMyTurn && rm.drawnCard !== null && this.turnSubState === 'must_flip_after_discard';
+
+        const grid = document.getElementById('myCardsGrid');
+        grid.style.gridTemplateColumns = `repeat(${rm.rules.cols}, minmax(0, 1fr))`;
+
+        let html = '';
+        for (let i = 0; i < me.vals.length; i++) {
+          const st = me.states[i];
+          const val = me.vals[i];
+
+          if (st === 2) {
+            // Cleared card slot ghost outline
+            html += `
+              <div class="aspect-[2.5/3.5] rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-300 dark:text-slate-700 text-xs">
+                <i class="fa-solid fa-check"></i>
+              </div>
+            `;
+            continue;
+          }
+
+          const clickable =
+            (canPickInitial && st === 0) ||
+            canSwapAny ||
+            (canFlipHiddenOnly && st === 0);
+
+          const highlightRing = clickable ? 'ring-2 ring-sky-400/70' : '';
+          const colorCls = getCardColorClass(val);
+
+          html += `
+            <div onclick="window.app.onClickMyCard(${i})"
+              class="skymo-card-scene aspect-[2.5/3.5] ${clickable ? 'selectable-card' : ''}">
+              <div class="skymo-card-inner ${st === 1 ? 'is-flipped' : ''} ${highlightRing}">
+                <!-- Card Back -->
+                <div class="skymo-card-face skymo-card-back">
+                  <span class="font-card font-bold text-white/80 text-xs sm:text-sm tracking-widest z-10">S</span>
+                </div>
+                <!-- Card Front -->
+                <div class="skymo-card-face skymo-card-front ${colorCls} shadow-md flex-col justify-between p-1.5 sm:p-2">
+                  <span class="self-start text-[10px] sm:text-xs font-card font-bold opacity-85 leading-none">${val}</span>
+                  <span class="font-card font-bold text-2xl sm:text-3xl leading-none drop-shadow-sm">${val}</span>
+                  <span class="self-end text-[10px] sm:text-xs font-card font-bold opacity-85 leading-none rotate-180">${val}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        grid.innerHTML = html;
+      }
+
+      setGalleryView(mode) {
+        this.galleryView = mode;
+        this._userPickedView = true;
+        this.renderOpponentsGallery();
+      }
+
+      renderOpponentsGallery() {
+        const rm = this.roomData;
+        if (!rm) return;
+
+        // Highlight active view toggle button
+        ['Grids', 'Compact', 'Board'].forEach(k => {
+          const map = { Grids: 'grids', Compact: 'compact', Board: 'leaderboard' };
+          const btn = document.getElementById('btnView' + k);
+          const active = this.galleryView === map[k];
+          btn.className = active
+            ? 'px-2.5 py-1 rounded-lg transition bg-sky-500 text-white shadow-sm'
+            : 'px-2.5 py-1 rounded-lg transition text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+        });
+
+        const sortMode = document.getElementById('selectGallerySort').value;
+        const queryText = (document.getElementById('inputSearchPlayer').value || '').trim().toLowerCase();
+
+        let list = rm.players.map((p, seatIdx) => ({
+          ...p,
+          seatIdx,
+          visScore: this.calculateVisibleScore(p),
+          hiddenCount: p.states.filter(s => s === 0).length
+        }));
+
+        if (queryText) {
+          list = list.filter(p => p.name.toLowerCase().includes(queryText));
+        }
+
+        document.getElementById('galleryCountBadge').textContent = `${rm.players.length} / ∞`;
+
+        if (sortMode === 'lowest' || this.galleryView === 'leaderboard') {
+          list.sort((a, b) => (a.totalScore + a.visScore) - (b.totalScore + b.visScore));
+        } else if (sortMode === 'round') {
+          list.sort((a, b) => a.visScore - b.visScore);
+        } else if (sortMode === 'hidden') {
+          list.sort((a, b) => a.hiddenCount - b.hiddenCount);
+        } else {
+          list.sort((a, b) => a.seatIdx - b.seatIdx);
+        }
+
+        const container = document.getElementById('opponentsGalleryContainer');
+        const cols = rm.rules.cols;
+        const showScore = rm.rules.showScore;
+
+        // VIEW 1: MINI COLOR-CODED GRIDS VIEW
+        if (this.galleryView === 'grids') {
+          container.className = 'flex-1 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 gap-2.5 content-start';
+          container.innerHTML = list.map(p => {
+            const isActing = p.seatIdx === rm.turnIndex && rm.status === 'playing';
+            const isMe = p.id === this.userId;
+            let cells = '';
+            for (let i = 0; i < p.vals.length; i++) {
+              const st = p.states[i];
+              const v = p.vals[i];
+              cells += `<div class="h-5 rounded font-card font-bold text-[10px] flex items-center justify-center ${getMiniChipBg(v, st)}">${st === 1 ? v : (st === 0 ? '' : '')}</div>`;
+            }
+            return `
+              <div class="p-2.5 rounded-xl border transition ${isActing ? 'border-amber-400 bg-amber-500/10 shadow-sm' : (isMe ? 'border-sky-500/50 bg-sky-500/5' : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40')}">
+                <div class="flex items-center justify-between gap-1 mb-1.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-sm">${p.avatar}</span>
+                    <span class="font-bold text-xs truncate">${this.escapeHtml(p.name)}</span>
+                  </div>
+                  ${showScore ? `<span class="text-[11px] font-card font-bold text-sky-500 shrink-0">${p.visScore} <span class="text-slate-400 font-sans">(${p.totalScore})</span></span>` : ''}
+                </div>
+                <div class="grid gap-1" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">
+                  ${cells}
+                </div>
+              </div>
+            `;
+          }).join('');
+          return;
+        }
+
+        // VIEW 2: COMPACT DENSE VIEW (Optimized for 20 to 150+ Players!)
+        if (this.galleryView === 'compact') {
+          container.className = 'flex-1 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 gap-1.5 content-start';
+          container.innerHTML = list.map(p => {
+            const isActing = p.seatIdx === rm.turnIndex && rm.status === 'playing';
+            const isCloser = p.id === rm.closerId;
+            return `
+              <div class="px-2.5 py-1.5 rounded-xl border text-xs flex items-center justify-between gap-1.5 ${isActing ? 'border-amber-400 bg-amber-500/15 font-bold' : 'border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50'}">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span>${p.avatar}</span>
+                  <span class="truncate font-semibold">${this.escapeHtml(p.name)}</span>
+                  ${isCloser ? '<i class="fa-solid fa-flag-checkered text-rose-500 text-[10px]"></i>' : ''}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0 text-[11px]">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300" title="Hidden cards">${p.hiddenCount}?</span>
+                  ${showScore ? `<span class="font-card font-bold text-sky-500">${p.visScore}</span>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+          return;
+        }
+
+        // VIEW 3: LIVE LEADERBOARD VIEW
+        container.className = 'flex-1 overflow-y-auto pr-1 space-y-1.5';
+        container.innerHTML = list.map((p, rankIdx) => {
+          const isMe = p.id === this.userId;
+          const projected = p.totalScore + p.visScore;
+          return `
+            <div class="px-3 py-2 rounded-xl border ${isMe ? 'border-sky-500/50 bg-sky-500/10' : 'border-slate-200/70 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40'} flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-5 text-center font-card font-bold text-slate-400">#${rankIdx + 1}</span>
+                <span>${p.avatar}</span>
+                <span class="font-bold truncate">${this.escapeHtml(p.name)}</span>
+                <span class="text-[10px] text-slate-400">(${p.hiddenCount} hidden)</span>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <span class="text-slate-500">Rnd: <strong class="text-sky-500">${showScore ? p.visScore : '?'}</strong></span>
+                <span class="font-card font-bold text-sm">Tot: ${p.totalScore} <span class="text-[10px] text-slate-400">(${showScore ? projected : '?'})</span></span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* 9. SCOREBOARD MODAL, PODIUM & REMATCH                                    */
+      /* ------------------------------------------------------------------------ */
+      renderScoreboardModal() {
+        const rm = this.roomData;
+        if (!rm) return;
+        const modal = document.getElementById('modalScoreboard');
+        modal.classList.remove('hidden');
+
+        const isGameOver = rm.status === 'game_over';
+        document.getElementById('scoreModalBadge').textContent = isGameOver ? '🏆 FINAL CHAMPIONSHIP' : `ROUND ${rm.roundNumber} COMPLETE`;
+
+        const sorted = [...rm.players].sort((a, b) => a.totalScore - b.totalScore);
+        const topWinner = sorted[0];
+
+        if (isGameOver) {
+          document.getElementById('scoreModalTitle').textContent = `${topWinner.avatar} ${topWinner.name} Wins Skymo!`;
+          document.getElementById('scoreModalSubtitle').textContent =
+            `Lowest cumulative score (${topWinner.totalScore} pts) across ${rm.roundNumber} round(s) among ${rm.players.length} players!`;
+          document.getElementById('btnNextRoundText').textContent = 'One-Click Rematch (Keep All Players)';
+        } else {
+          document.getElementById('scoreModalTitle').textContent = `Round ${rm.roundNumber} Standings`;
+          document.getElementById('scoreModalSubtitle').textContent =
+            `Target End Score: ${rm.rules.targetScore} pts • Lowest score leads!`;
+          document.getElementById('btnNextRoundText').textContent = `Start Round ${(rm.roundNumber || 1) + 1}`;
+        }
+
+        // Podium Top 3 Pill
+        const podium = document.getElementById('podiumHighlight');
+        const medals = ['🥇', '🥈', '🥉'];
+        podium.innerHTML = sorted.slice(0, 3).map((p, idx) => `
+          <div class="text-center px-2">
+            <div class="text-base">${medals[idx]} ${p.avatar}</div>
+            <div class="text-[11px] font-bold truncate max-w-[75px]">${this.escapeHtml(p.name)}</div>
+            <div class="text-[10px] font-card text-amber-200">${p.totalScore} pts</div>
+          </div>
+        `).join('');
+
+        // Dynamic Round Columns Header
+        const numRounds = Math.max(1, ...(rm.players.map(p => (p.roundScores || []).length)));
+        let roundColsHtml = '';
+        for (let rIdx = 1; rIdx <= numRounds; rIdx++) {
+          roundColsHtml += `<th class="py-2 px-2 text-right">R${rIdx}</th>`;
+        }
+        document.getElementById('scoreboardHeadRow').innerHTML = `
+          <th class="py-2 px-2">Rank</th>
+          <th class="py-2 px-2">Player (${rm.players.length})</th>
+          ${roundColsHtml}
+          <th class="py-2 px-2 text-right">Total</th>
+        `;
+
+        // Shared-rank calculation for ties
+        let lastScore = null;
+        let displayRank = 1;
+        document.getElementById('scoreboardBodyRows').innerHTML = sorted.map((p, i) => {
+          if (lastScore === null || p.totalScore > lastScore) {
+            displayRank = i + 1;
+            lastScore = p.totalScore;
+          }
+          const isMe = p.id === this.userId;
+          const isCloser = p.id === rm.closerId;
+          let rCells = '';
+          for (let rIdx = 0; rIdx < numRounds; rIdx++) {
+            const val = p.roundScores?.[rIdx];
+            const isLatest = rIdx === numRounds - 1;
+            const penTag = (isLatest && p.lastRoundPenalized) ? ' <span class="text-rose-500 font-bold" title="Closer Penalty!">⚠️</span>' : '';
+            rCells += `<td class="py-2 px-2 text-right font-mono">${val !== undefined ? val : '—'}${penTag}</td>`;
+          }
+          return `
+            <tr class="${isMe ? 'bg-sky-500/10 font-bold' : ''}">
+              <td class="py-2.5 px-2 font-card font-bold">${displayRank <= 3 ? medals[displayRank - 1] : '#' + displayRank}</td>
+              <td class="py-2.5 px-2 flex items-center gap-2">
+                <span>${p.avatar}</span>
+                <span>${this.escapeHtml(p.name)}</span>
+                ${isCloser ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-500 font-bold">Closer</span>' : ''}
+              </td>
+              ${rCells}
+              <td class="py-2.5 px-2 text-right font-card font-bold text-base text-sky-600 dark:text-sky-400">${p.totalScore}</td>
+            </tr>
+          `;
+        }).join('');
+
+        const btnNext = document.getElementById('btnNextRoundOrRematch');
+        btnNext.disabled = !this.isHost();
+        if (!this.isHost()) {
+          document.getElementById('btnNextRoundText').textContent = `Waiting for ${rm.hostName}...`;
+        }
+      }
+
+      closeScoreboardModalOnly() {
+        document.getElementById('modalScoreboard').classList.add('hidden');
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* 10. LIVE CHAT, EMOJI REACTIONS & TURN TIMER BAR                          */
+      /* ------------------------------------------------------------------------ */
+      toggleSocialDrawer() {
+        this.socialDrawerOpen = !this.socialDrawerOpen;
+        const drawer = document.getElementById('socialDrawer');
+        drawer.classList.toggle('translate-x-full', !this.socialDrawerOpen);
+        if (this.socialDrawerOpen) {
+          document.getElementById('chatUnreadDot').classList.add('hidden');
+        }
+      }
+
+      switchSocialTab(tab) {
+        this.socialTab = tab;
+        const isChat = tab === 'chat';
+        document.getElementById('panelChat').classList.toggle('hidden', !isChat);
+        document.getElementById('panelMoveLog').classList.toggle('hidden', isChat);
+
+        document.getElementById('tabBtnChat').className = isChat
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500 text-white'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+        document.getElementById('tabBtnLog').className = !isChat
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500 text-white'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+      }
+
+      filterChatText(text) {
+        if (!document.getElementById('chkFamilyFilter')?.checked) return text;
+        let out = text;
+        BAD_WORDS.forEach(w => {
+          const reg = new RegExp(w, 'gi');
+          out = out.replace(reg, '***');
+        });
+        return out;
+      }
+
+      async sendChatMessage() {
+        if (!this.roomData) return;
+        const input = document.getElementById('inputChatMsg');
+        const raw = input.value.trim();
+        if (!raw) return;
+        input.value = '';
+
+        const entry = {
+          id: 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          sender: this.profile.nickname,
+          avatar: this.profile.avatar,
+          text: raw.slice(0, 140),
+          ts: Date.now()
+        };
+        const chat = [...(this.roomData.chat || []), entry].slice(-30);
+        await this.pushRoomPatch({ chat });
+      }
+
+      async sendReaction(emoji) {
+        if (!this.roomData) {
+          this.spawnFloatingEmoji(emoji, this.profile.nickname);
+          return;
+        }
+        const reaction = {
+          id: 'rx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          emoji,
+          sender: this.profile.nickname
+        };
+        await this.pushRoomPatch({ lastReaction: reaction });
+      }
+
+      spawnFloatingEmoji(emoji, senderName) {
+        const overlay = document.getElementById('reactionsOverlay');
+        const el = document.createElement('div');
+        el.className = 'floating-emoji flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 shadow-lg';
+        el.innerHTML = `<span class="text-2xl">${emoji}</span><span class="text-xs font-bold">${this.escapeHtml(senderName || '')}</span>`;
+        overlay.appendChild(el);
+        setTimeout(() => el.remove(), 2700);
+      }
+
+      renderSocialFeed() {
+        if (!this.roomData) return;
+        const chatList = document.getElementById('chatMessagesList');
+        const chats = this.roomData.chat || [];
+        if (this._lastChatCount !== undefined && chats.length > this._lastChatCount && !this.socialDrawerOpen) {
+          document.getElementById('chatUnreadDot').classList.remove('hidden');
+        }
+        this._lastChatCount = chats.length;
+
+        chatList.innerHTML = chats.length === 0
+          ? `<div class="text-center text-slate-400 py-8">Say hello to the room! 👋</div>`
+          : chats.map(c => `
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                <div class="font-bold text-[11px] text-sky-500">${c.avatar || '🎴'} ${this.escapeHtml(c.sender)}</div>
+                <div class="text-slate-700 dark:text-slate-200 mt-0.5 break-words">${this.escapeHtml(this.filterChatText(c.text))}</div>
+              </div>
+            `).join('');
+        chatList.scrollTop = chatList.scrollHeight;
+
+        const logPanel = document.getElementById('panelMoveLog');
+        const logs = this.roomData.moveLog || [];
+        logPanel.innerHTML = [...logs].reverse().map(line => `
+          <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/50 dark:border-slate-700/50">
+            ${this.escapeHtml(line)}
+          </div>
+        `).join('');
+      }
+
+      tickUITimer() {
+        const rm = this.roomData;
+        const barWrap = document.getElementById('turnTimerBarWrap');
+        const barFill = document.getElementById('turnTimerBarFill');
+        const txt = document.getElementById('turnTimerText');
+
+        if (!rm || (rm.status !== 'playing' && rm.status !== 'initial_flips')) {
+          barWrap.classList.add('hidden');
+          txt.classList.add('hidden');
+          return;
+        }
+
+        let deadline = 0;
+        let totalMs = 0;
+        if (rm.status === 'initial_flips' && rm.initFlipDeadline > 0) {
+          deadline = rm.initFlipDeadline;
+          totalMs = 15000;
+        } else if (rm.status === 'playing' && rm.rules.turnTimer > 0 && rm.turnDeadline > 0) {
+          deadline = rm.turnDeadline;
+          totalMs = rm.rules.turnTimer * 1000;
+        }
+
+        if (!deadline || !totalMs) {
+          barWrap.classList.add('hidden');
+          txt.classList.add('hidden');
+          return;
+        }
+
+        const rem = Math.max(0, deadline - Date.now());
+        const pct = Math.min(100, (rem / totalMs) * 100);
+        barWrap.classList.remove('hidden');
+        txt.classList.remove('hidden');
+        barFill.style.width = `${pct}%`;
+        txt.textContent = `${Math.ceil(rem / 1000)}s`;
+      }
+
+      /* ------------------------------------------------------------------------ */
+      /* 11. HEADER CONTROLS, MODALS, CLIPBOARD & UTILITIES                       */
+      /* ------------------------------------------------------------------------ */
+      copyRoomCode() {
+        if (!this.roomCode) return;
+        const temp = document.createElement('textarea');
+        temp.value = this.roomCode;
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand('copy');
+          this.showToast(`Copied Room Code: ${this.roomCode}`);
+        } catch (e) {
+          this.showToast(`Room Code: ${this.roomCode}`);
+        }
+        document.body.removeChild(temp);
+      }
+
+      toggleSound() {
+        this.sfx.enabled = !this.sfx.enabled;
+        const icon = document.querySelector('#btnSoundToggle i');
+        icon.className = this.sfx.enabled ? 'fa-solid fa-volume-high text-xs sm:text-sm' : 'fa-solid fa-volume-xmark text-xs sm:text-sm text-rose-500';
+        if (this.sfx.enabled) this.sfx.flip();
+      }
+
+      toggleTheme() {
+        this.darkMode = !this.darkMode;
+        document.documentElement.classList.toggle('dark', this.darkMode);
+        const icon = document.querySelector('#btnThemeToggle i');
+        icon.className = this.darkMode ? 'fa-solid fa-moon text-xs sm:text-sm' : 'fa-solid fa-sun text-xs sm:text-sm';
+      }
+
+      toggleLanguage() {
+        this.lang = this.lang === 'en' ? 'fr' : 'en';
+        document.getElementById('btnLangToggle').textContent = this.lang.toUpperCase();
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.getAttribute('data-i18n');
+          if (I18N[this.lang][key]) {
+            el.textContent = I18N[this.lang][key];
+          }
+        });
+        this.renderPublicRoomsList();
+        if (this.roomData) this.onRoomStateUpdated();
+      }
+
+      t(key) {
+        return I18N[this.lang]?.[key] || I18N.en[key] || key;
+      }
+
+      openRulesModal() {
+        document.getElementById('modalRules').classList.remove('hidden');
+      }
+
+      openStatsModal() {
+        const p = this.profile;
+        document.getElementById('statsModalAvatar').textContent = p.avatar;
+        document.getElementById('statsModalName').textContent = p.nickname;
+        // Multi-user requirement: display complete userId
+        document.getElementById('statsModalUid').textContent = `Player ID: ${this.userId}`;
+        document.getElementById('stGames').textContent = p.gamesPlayed || 0;
+        const rate = p.gamesPlayed ? Math.round(((p.wins || 0) / p.gamesPlayed) * 100) : 0;
+        document.getElementById('stWins').textContent = `${p.wins || 0} (${rate}%)`;
+        document.getElementById('stBestRound').textContent = p.bestRoundScore !== null && p.bestRoundScore !== undefined ? p.bestRoundScore : '—';
+        const avg = p.totalRounds ? (p.sumRoundScores / p.totalRounds).toFixed(1) : '—';
+        document.getElementById('stAvgRound').textContent = avg;
+        document.getElementById('stLinesCleared').textContent = p.linesCleared || 0;
+        document.getElementById('modalStats').classList.remove('hidden');
+      }
+
+      closeModals() {
+        document.getElementById('modalRules').classList.add('hidden');
+        document.getElementById('modalStats').classList.add('hidden');
+      }
+
+      confirmReturnHome() {
+        if (this.sessionMode === 'none') return;
+        this.leaveCurrentRoom();
+      }
+
+      leaveCurrentRoom() {
+        if (this.sessionMode === 'none') return;
+        this.openConfirmModal(
+          'Leave Current Table?',
+          `You can rejoin online rooms anytime with code ${this.roomCode || ''}.`,
+          async () => {
+            if (this.sessionMode === 'online' && this.roomData && this.roomData.status === 'lobby') {
+              const remaining = this.roomData.players.filter(p => p.id !== this.userId);
+              const humanLeft = remaining.find(p => !p.isBot);
+              const roomRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'skymo_rooms', this.roomCode);
+              try {
+                if (!humanLeft) {
+                  await deleteDoc(roomRef);
+                } else {
+                  await updateDoc(roomRef, {
+                    players: remaining,
+                    hostId: this.isHost() ? humanLeft.id : this.roomData.hostId,
+                    hostName: this.isHost() ? humanLeft.name : this.roomData.hostName,
+                    updatedAt: Date.now()
+                  });
+                }
+              } catch (e) { /* ignore */ }
+            }
+            this.resetToHome();
+          }
+        );
+      }
+
+      resetToHome() {
+        if (this.unsubRoom) {
+          this.unsubRoom();
+          this.unsubRoom = null;
+        }
+        clearTimeout(this.botActionTimeout);
+        this.sessionMode = 'none';
+        this.roomCode = null;
+        this.roomData = null;
+        this._userPickedView = false;
+        document.getElementById('modalScoreboard').classList.add('hidden');
+        this.showScreen('home');
+      }
+
+      openConfirmModal(title, body, onYes) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmBody').textContent = body;
+        this.confirmCallback = onYes;
+        document.getElementById('btnConfirmYes').onclick = () => {
+          const fn = this.confirmCallback;
+          this.closeConfirmModal();
+          if (fn) fn();
+        };
+        document.getElementById('modalConfirm').classList.remove('hidden');
+      }
+
+      closeConfirmModal() {
+        document.getElementById('modalConfirm').classList.add('hidden');
+        this.confirmCallback = null;
+      }
+
+      showToast(message) {
+        const wrap = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = 'px-4 py-2.5 rounded-2xl bg-slate-900/95 dark:bg-white/95 text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-xl border border-white/10 transition-all';
+        toast.textContent = message;
+        wrap.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => toast.remove(), 250);
+        }, 2800);
+      }
+
+      shuffleArray(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const t = copy[i];
+          copy[i] = copy[j];
+          copy[j] = t;
+        }
+        return copy;
+      }
+
+      escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+    }
+
+    // Boot application on window load
+    window.app = new SkymoUnlimitedApp();
+    window.addEventListener('DOMContentLoaded', () => {
+      window.app.init();
+    });
+  </script>
+</body>
+</html>
