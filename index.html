@@ -1085,7 +1085,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     /* -------------------------------------------------------------------------- */
     /* 1. LOCALIZATION DICTIONARY (ENGLISH / FRANÇAIS)                            */
@@ -1454,38 +1454,60 @@
         this.hostLoopInterval = setInterval(() => this.hostWatchdogTick(), 350);
       }
 
+     withTimeout(promise, ms = 8000, label = 'Cloud request') {
+        return Promise.race([
+          promise,
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error(`${label} timed out — check Firestore Database creation and pause ad-blockers.`)), ms)
+          )
+        ]);
+      }
+
       async initFirebase() {
-        try {
-          if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-            this.setCloudBadge(false);
-            return;
-          }
-          const firebaseConfig = JSON.parse(__firebase_config);
-          const app = initializeApp(firebaseConfig);
-          this.auth = getAuth(app);
-          this.db = getFirestore(app);
+        this.setCloudBadge(false);
+        this.authReadyPromise = (async () => {
+          try {
+            if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+              return false;
+            }
+            const firebaseConfig = JSON.parse(__firebase_config);
+            const app = initializeApp(firebaseConfig);
+            this.auth = getAuth(app);
+            this.db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 
-          // RULE 3: Auth FIRST before any Firestore query
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(this.auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(this.auth);
-          }
+            let cred;
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              cred = await signInWithCustomToken(this.auth, __initial_auth_token);
+            } else {
+              cred = await signInAnonymously(this.auth);
+            }
 
-          onAuthStateChanged(this.auth, async (u) => {
+            const u = cred?.user || this.auth.currentUser;
             if (u) {
+              let tabId = sessionStorage.getItem('skymo_tab_id');
+              if (!tabId) {
+                tabId = Math.random().toString(36).slice(2, 6);
+                sessionStorage.setItem('skymo_tab_id', tabId);
+              }
               this.user = u;
-              this.userId = u.uid;
+              this.authUid = u.uid;
+              this.userId = `${u.uid}-${tabId}`;
               this.firebaseReady = true;
               this.setCloudBadge(true);
-              await this.loadProfileFromCloud();
+              this.loadProfileFromCloud();
               this.subscribePublicRooms();
+              return true;
             }
-          });
-        } catch (err) {
-          console.warn('Cloud multiplayer unavailable, running in instant mode:', err);
-          this.setCloudBadge(false);
-        }
+            return false;
+          } catch (err) {
+            console.error('Firebase init error:', err);
+            this.firebaseInitError = err?.code || err?.message || 'Unknown Firebase error';
+            this.setCloudBadge(false);
+            this.showToast(`Firebase Auth Error: ${this.firebaseInitError}`);
+            return false;
+          }
+        })();
+        await this.authReadyPromise;
       }
 
       setCloudBadge(online) {
@@ -1503,10 +1525,11 @@
       /* ------------------------------------------------------------------------ */
       /* PROFILE & STATS PERSISTENCE (STRICT PATH RULE 1)                         */
       /* ------------------------------------------------------------------------ */
-      async loadProfileFromCloud() {
+     async loadProfileFromCloud() {
         if (!this.firebaseReady || !this.user) return;
         try {
-          const ref = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'profile', 'main');
+          const uid = this.authUid || this.user.uid;
+          const ref = doc(this.db, 'artifacts', this.appId, 'users', uid, 'profile', 'main');
           const snap = await getDoc(ref);
           if (snap.exists()) {
             const data = snap.data();
@@ -1525,7 +1548,8 @@
         this.refreshIdentityUI();
         if (!this.firebaseReady || !this.user) return;
         try {
-          const ref = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'profile', 'main');
+          const uid = this.authUid || this.user.uid;
+          const ref = doc(this.db, 'artifacts', this.appId, 'users', uid, 'profile', 'main');
           await setDoc(ref, this.profile, { merge: true });
         } catch (e) {
           console.warn('Profile save warning:', e);
@@ -1685,63 +1709,63 @@
         };
       }
 
-      async createOnlineRoom(forcePublic = null) {
-        this.updateIdentityFromInput();
-        const isPublic = forcePublic !== null ? forcePublic : document.getElementById('chkPublicRoom').checked;
-        const code = this.generateRoomCode();
-
-        const me = this.makePlayerEntry(this.userId, this.profile.nickname, this.profile.avatar, false);
-        const newRoom = {
-          code,
-          hostId: this.userId,
-          hostName: this.profile.nickname,
-          isPublic,
-          status: 'lobby', // 'lobby' | 'initial_flips' | 'playing' | 'round_end' | 'game_over'
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-          rules: this.getDefaultRules(),
-          players: [me],
-          roundNumber: 1,
-          numDecks: 1,
-          deck: [],
-          discardPile: [],
-          turnIndex: 0,
-          drawnCard: null,
-          drawnBy: null,
-          closerId: null,
-          finalTurnRemainingIds: [],
-          turnDeadline: 0,
-          initFlipDeadline: 0,
-          lastActionText: 'Lobby created — No player cap (∞)!',
-          moveLog: [`✨ ${this.profile.nickname} created room ${code} (Max Players: ∞)`],
-          chat: [],
-          lastReaction: null
-        };
-
-        if (!this.firebaseReady || !this.user) {
-          // Seamless fallback to local room if offline
-          this.sessionMode = 'local';
-          this.roomCode = code;
-          this.roomData = newRoom;
-          this.enterLobbyUI();
-          this.showToast('Created local room ' + code);
-          return;
-        }
-
+async createOnlineRoom(forcePublic = null) {
+        if (this._creatingRoom) return;
+        this._creatingRoom = true;
         try {
+          this.updateIdentityFromInput();
+          if (this.authReadyPromise) await this.authReadyPromise;
+
+          if (!this.firebaseReady || !this.user) {
+            this.showToast(`Multiplayer unavailable (${this.firebaseInitError || 'enable Anonymous Auth in Firebase'}).`);
+            return;
+          }
+
+          const isPublic = forcePublic !== null ? forcePublic : document.getElementById('chkPublicRoom').checked;
+          const code = this.generateRoomCode();
+          const me = this.makePlayerEntry(this.userId, this.profile.nickname, this.profile.avatar, false);
+          const newRoom = {
+            code,
+            hostId: this.userId,
+            hostName: this.profile.nickname,
+            isPublic,
+            status: 'lobby',
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            rules: this.getDefaultRules(),
+            players: [me],
+            roundNumber: 1,
+            numDecks: 1,
+            deck: [],
+            discardPile: [],
+            turnIndex: 0,
+            drawnCard: null,
+            drawnBy: null,
+            closerId: null,
+            finalTurnRemainingIds: [],
+            turnDeadline: 0,
+            initFlipDeadline: 0,
+            lastActionText: 'Lobby created — No player cap (∞)!',
+            moveLog: [`✨ ${this.profile.nickname} created room ${code} (Max Players: ∞)`],
+            chat: [],
+            lastReaction: null
+          };
+
+          this.showToast(`Creating ${isPublic ? 'public' : 'private'} room ${code}...`);
           const roomRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'skymo_rooms', code);
-          await setDoc(roomRef, newRoom);
+          await this.withTimeout(setDoc(roomRef, newRoom), 8000, 'Room creation');
+
           this.sessionMode = 'online';
           this.roomCode = code;
-          this.subscribeToRoom(code);
-          this.showToast(`Room ${code} created! Unlimited players can join.`);
-        } catch (err) {
-          console.error('Create room error:', err);
-          this.showToast('Could not reach cloud, starting local room instead.');
-          this.sessionMode = 'local';
-          this.roomCode = code;
           this.roomData = newRoom;
           this.enterLobbyUI();
+          this.subscribeToRoom(code);
+          this.showToast(`Room ${code} is live!`);
+        } catch (err) {
+          console.error('Create room error:', err);
+          this.showToast(`Cloud Room Error: ${err?.code || err?.message || 'Check Firestore Database & Rules'}`);
+        } finally {
+          this._creatingRoom = false;
         }
       }
 
@@ -1756,6 +1780,7 @@
 
       async joinOnlineRoom(code) {
         this.updateIdentityFromInput();
+	if (this.authReadyPromise) await this.authReadyPromise;
         if (!this.firebaseReady || !this.user) {
           this.showToast('Multiplayer connection initializing — try again in a moment.');
           return;
