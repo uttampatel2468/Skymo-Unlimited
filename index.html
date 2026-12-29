@@ -1454,26 +1454,53 @@
         this.hostLoopInterval = setInterval(() => this.hostWatchdogTick(), 350);
       }
 
-     withTimeout(promise, ms = 8000, label = 'Cloud request') {
+     withTimeout(promise, ms = 15000, label = 'Cloud request') {
         return Promise.race([
           promise,
           new Promise((_, reject) =>
-            setTimeout(() => reject(new Error(`${label} timed out — check Firestore Database creation and pause ad-blockers.`)), ms)
+            setTimeout(() => reject(new Error(`${label} timed out`)), ms)
           )
         ]);
       }
 
+      async diagnoseFirestoreRest() {
+        try {
+          if (!this.user || !this.projectId) return 'No active auth session';
+          const token = await this.user.getIdToken();
+          const dbId = encodeURIComponent(this.firestoreDbId || '(default)');
+          const url = `https://firestore.googleapis.com/v1/projects/${this.projectId}/databases/${dbId}/documents/artifacts/${this.appId}/public/data/skymo_rooms?pageSize=1`;
+          const res = await fetch(url, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (res.ok) {
+            return `REST 200 OK on "${this.firestoreDbId}" (WebChannel stream was blocked)`;
+          }
+          const body = await res.json().catch(() => ({}));
+          return `HTTP ${res.status}: ${body?.error?.message || res.statusText}`;
+        } catch (e) {
+          return `firestore.googleapis.com blocked by browser/network (${e?.message || e})`;
+        }
+      }
+
       async initFirebase() {
         this.setCloudBadge(false);
+        // If Step 1 returned 404, replace '(default)' below with your exact Database ID from Firebase Console:
+        this.firestoreDbId = '(default)';
+
         this.authReadyPromise = (async () => {
           try {
             if (typeof __firebase_config === 'undefined' || !__firebase_config) {
               return false;
             }
             const firebaseConfig = JSON.parse(__firebase_config);
+            this.projectId = firebaseConfig.projectId;
             const app = initializeApp(firebaseConfig);
             this.auth = getAuth(app);
-            this.db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+
+            const firestoreSettings = { experimentalForceLongPolling: true };
+            this.db = this.firestoreDbId === '(default)'
+              ? initializeFirestore(app, firestoreSettings)
+              : initializeFirestore(app, firestoreSettings, this.firestoreDbId);
 
             let cred;
             if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
@@ -1753,7 +1780,7 @@ async createOnlineRoom(forcePublic = null) {
 
           this.showToast(`Creating ${isPublic ? 'public' : 'private'} room ${code}...`);
           const roomRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'skymo_rooms', code);
-          await this.withTimeout(setDoc(roomRef, newRoom), 8000, 'Room creation');
+         await this.withTimeout(setDoc(roomRef, newRoom), 15000, 'Room creation');
 
           this.sessionMode = 'online';
           this.roomCode = code;
@@ -1763,7 +1790,8 @@ async createOnlineRoom(forcePublic = null) {
           this.showToast(`Room ${code} is live!`);
         } catch (err) {
           console.error('Create room error:', err);
-          this.showToast(`Cloud Room Error: ${err?.code || err?.message || 'Check Firestore Database & Rules'}`);
+          const diag = await this.diagnoseFirestoreRest();
+          this.showToast(`Firestore Error: ${diag}`);
         } finally {
           this._creatingRoom = false;
         }
